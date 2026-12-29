@@ -5,12 +5,53 @@ from press.esafe.access import customer_team, owned_document, require_enabled
 
 
 @frappe.whitelist(allow_guest=True)
+def countries():
+	require_enabled()
+	return frappe.get_all("Country", pluck="name", order_by="name")
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def signup(email, agreed_to_terms=False):
+	from press.api.account import signup as create_account_request
+
+	require_enabled()
+	settings = frappe.get_cached_doc("ESAFE Cloud Settings")
+	if not settings.terms_url or not settings.privacy_url:
+		frappe.throw("Account registration is not open yet")
+	return create_account_request(email=email, agreed_to_terms=bool(frappe.utils.cint(agreed_to_terms)))
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def verify_signup(account_request, otp):
+	from press.api.account import verify_otp
+
+	require_enabled()
+	request = frappe.get_doc("Account Request", account_request)
+	if request.product_trial or request.invited_by:
+		frappe.throw("Use the original invitation or product signup link")
+	return verify_otp(account_request, otp)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def complete_signup(key, first_name, last_name, password, country):
+	from press.api.account import get_account_request_from_key, setup_account
+
+	require_enabled()
+	request = get_account_request_from_key(key)
+	if not request or request.product_trial or request.invited_by:
+		frappe.throw("Invalid signup request")
+	setup_account(key, first_name=first_name, last_name=last_name, password=password, country=country)
+	return {"redirect_url": "/cloud"}
+
+
+@frappe.whitelist(allow_guest=True)
 def catalog():
 	require_enabled()
 	products = frappe.get_all("ESAFE App", filters={"published": 1}, fields=["name", "title", "description"])
 	for product in products:
-		product.prices = frappe.get_all("ESAFE App Price", filters={"parent": product.name},
-			fields=["currency", "interval", "amount"])
+		product.prices = frappe.get_all(
+			"ESAFE App Price", filters={"parent": product.name}, fields=["currency", "interval", "amount"]
+		)
 	return products
 
 
@@ -18,16 +59,54 @@ def catalog():
 def account():
 	team = customer_team()
 	settings = frappe.get_cached_doc("ESAFE Cloud Settings")
-	return {
+	result = {
 		"email": frappe.db.get_value("User", frappe.session.user, "email"),
 		"full_name": frappe.db.get_value("User", frappe.session.user, "full_name"),
-		"bank_lkr": settings.bank_lkr, "bank_usd": settings.bank_usd,
-		"support_email": settings.support_email, "test_mode": settings.dodo_environment == "Test",
+		"bank_lkr": settings.bank_lkr,
+		"bank_usd": settings.bank_usd,
+		"support_email": settings.support_email,
+		"test_mode": settings.dodo_environment == "Test",
 		"card_enabled": bool(settings.enable_card_payments),
-		"services": frappe.get_all("ESAFE Service", filters={"team": team.name},
-			fields=["name", "app", "site", "status", "currency", "interval", "ready_at",
-				"trial_ends_at", "paid_until", "extended_until", "operation_error"], order_by="creation desc"),
+		"services": frappe.get_all(
+			"ESAFE Service",
+			filters={"team": team.name},
+			fields=[
+				"name",
+				"app",
+				"site",
+				"status",
+				"currency",
+				"interval",
+				"ready_at",
+				"trial_ends_at",
+				"paid_until",
+				"extended_until",
+				"operation_error",
+			],
+			order_by="creation desc",
+		),
 	}
+	for service in result["services"]:
+		values = [
+			frappe.utils.get_datetime(service.get(key))
+			for key in ("trial_ends_at", "paid_until", "extended_until")
+			if service.get(key)
+		]
+		service.access_until = max(values) if values else None
+	return public_dates(result)
+
+
+def public_dates(value):
+	from datetime import datetime
+	from zoneinfo import ZoneInfo
+
+	if isinstance(value, datetime):
+		return value.replace(tzinfo=ZoneInfo(frappe.utils.get_system_timezone())).isoformat()
+	if isinstance(value, dict):
+		return {key: public_dates(item) for key, item in value.items()}
+	if isinstance(value, list):
+		return [public_dates(item) for item in value]
+	return value
 
 
 @frappe.whitelist(methods=["POST"])
@@ -41,17 +120,40 @@ def create_site(app, site_name, currency, interval):
 @frappe.whitelist()
 def invoices(service):
 	service = owned_document("ESAFE Service", service)
-	return frappe.get_all("ESAFE Invoice", filters={"service": service.name, "team": service.team},
-		fields=["name", "site", "amount", "currency", "interval", "status", "due_at", "paid_at",
-			"period_start", "period_end", "payment_method", "transfer_reference"], order_by="creation desc")
+	return public_dates(
+		frappe.get_all(
+			"ESAFE Invoice",
+			filters={"service": service.name, "team": service.team},
+			fields=[
+				"name",
+				"site",
+				"amount",
+				"currency",
+				"interval",
+				"status",
+				"due_at",
+				"paid_at",
+				"period_start",
+				"period_end",
+				"payment_method",
+				"transfer_reference",
+			],
+			order_by="creation desc",
+		)
+	)
 
 
 @frappe.whitelist(methods=["POST"])
 def bank_transfer(invoice, reference, note=None):
+	from press.esafe.dodo import release_checkout_for_bank
+
 	document = owned_document("ESAFE Invoice", invoice)
 	settings = frappe.get_cached_doc("ESAFE Cloud Settings")
 	if not settings.get(f"bank_{document.currency.lower()}"):
 		frappe.throw("Bank transfer instructions have not been configured for this currency")
+	release_checkout_for_bank(document)
+	if document.status == "Paid":
+		return {"status": "Paid"}
 	document.submit_transfer(reference, note)
 	return {"status": document.status}
 

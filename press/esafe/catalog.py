@@ -37,4 +37,4 @@ class CatalogProduct(Document):
 		for row in self.prices:
 			if row.currency == currency and row.interval == interval:
 				return row
-		frappe.throw("This currency and billing period are not available")
+		return frappe.throw("This currency and billing period are not available")

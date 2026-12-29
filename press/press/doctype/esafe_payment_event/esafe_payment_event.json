@@ -66,6 +66,16 @@
 			"delete": 0,
 			"report": 1,
 			"export": 1
+		},
+		{
+			"role": "Press Billing Manager",
+			"read": 1,
+			"report": 1
+		},
+		{
+			"role": "Press Admin",
+			"read": 1,
+			"report": 1
 		}
 	],
 	"track_changes": 1

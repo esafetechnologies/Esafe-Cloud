@@ -20,6 +20,11 @@ no_cache = 1
 
 
 def get_context():
+	from press.esafe.access import enabled, is_staff
+
+	if enabled() and not is_staff():
+		frappe.local.flags.redirect_location = "/cloud"
+		raise frappe.Redirect
 	return _get_context()
 
 
@@ -40,9 +45,13 @@ def get_context_for_dev():
 
 
 def get_boot():
+	from press.esafe.access import can_manage, enabled
+
 	default_team = get_default_team_for_user(frappe.session.user)
 	deletion_date = get_deletion_date(frappe.session.user)
 	return frappe._dict(
+		esafe_cloud_enabled=enabled(),
+		esafe_can_manage=can_manage(),
 		frappe_version=frappe.__version__,
 		press_dashboard_sentry_dsn=frappe.conf.press_dashboard_sentry_dsn or "",
 		pulse_telemetry=pulse_boot_config(team=default_team),

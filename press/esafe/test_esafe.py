@@ -1,0 +1,186 @@
+from datetime import datetime, timedelta
+from unittest.mock import Mock, patch
+
+import frappe
+from frappe.tests.utils import FrappeTestCase
+from frappe.utils import add_days, now_datetime
+
+from press.esafe.access import before_request, owned_document
+from press.esafe.dodo import validate_product
+from press.esafe.periods import money_minor, paid_period, trial_expiry
+from press.press.doctype.site.test_site import create_test_site
+from press.press.doctype.team.test_team import create_test_team
+
+
+class TestBillingPeriods(FrappeTestCase):
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def test_early_payment_preserves_remaining_trial_days(self):
+		confirmed = datetime(2026, 1, 1, 12)
+		expiry = datetime(2026, 1, 7, 12)
+		self.assertEqual(paid_period(confirmed, expiry, "Monthly"), (expiry, datetime(2026, 2, 7, 12)))
+
+	def test_late_payment_starts_fresh_period_without_charging_unpaid_gap(self):
+		confirmed = datetime(2026, 2, 10, 12)
+		self.assertEqual(
+			paid_period(confirmed, datetime(2026, 1, 7), "Yearly"), (confirmed, datetime(2027, 2, 10, 12))
+		)
+
+	def test_month_end_and_leap_year_renewals_use_calendar_periods(self):
+		self.assertEqual(paid_period(datetime(2028, 1, 31), None, "Monthly")[1], datetime(2028, 2, 29))
+		self.assertEqual(paid_period(datetime(2028, 2, 29), None, "Yearly")[1], datetime(2029, 2, 28))
+
+	def test_trial_is_exactly_seven_days_from_readiness(self):
+		ready = datetime(2026, 12, 29, 23, 59)
+		self.assertEqual(trial_expiry(ready) - ready, timedelta(days=7))
+
+	def test_invalid_money_cannot_become_a_gateway_charge(self):
+		for amount in (0, -1, "NaN", "Infinity", "1.005", "invalid"):
+			with self.subTest(amount=amount), self.assertRaisesRegex(ValueError, "amount"):
+				money_minor(amount)
+		self.assertEqual(money_minor("1499.95"), 149995)
+
+	def test_recurring_products_cannot_enable_automatic_card_debits(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "one-time Dodo product"):
+			validate_product(frappe._dict(type="recurring_price"), frappe._dict(currency="USD", amount=10))
+
+
+@patch("press.press.doctype.site.site._change_dns_record", new=Mock())
+class TestSiteBillingIsolation(FrappeTestCase):
+	def setUp(self):
+		frappe.set_user("Administrator")
+		self.team = create_test_team(country="Sri Lanka")
+		self.product = frappe.get_doc(
+			{
+				"doctype": "ESAFE App",
+				"title": frappe.generate_hash(length=12),
+				"runtime": "Frappe",
+				"published": 0,
+				"prices": [{"currency": "USD", "interval": "Monthly", "amount": 10}],
+			}
+		).insert()
+		self.first_site = create_test_site(team=self.team.name)
+		self.second_site = create_test_site(team=self.team.name, bench=self.first_site.bench)
+		self.first = self.create_service(self.first_site)
+		self.second = self.create_service(self.second_site)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+
+	def create_service(self, site):
+		service = frappe.get_doc(
+			{
+				"doctype": "ESAFE Service",
+				"team": self.team.name,
+				"app": self.product.name,
+				"site": site.name,
+				"requested_name": site.subdomain,
+				"currency": "USD",
+				"interval": "Monthly",
+				"ready_at": now_datetime(),
+				"trial_ends_at": add_days(now_datetime(), 7),
+				"status": "Trial",
+			}
+		).insert()
+		frappe.db.set_value("Site", site.name, "esafe_service", service.name)
+		return service
+
+	def invoice(self, service):
+		return frappe.get_doc(
+			{
+				"doctype": "ESAFE Invoice",
+				"service": service.name,
+				"site": service.site,
+				"team": service.team,
+				"currency": "USD",
+				"interval": "Monthly",
+				"amount": 10,
+				"status": "Unpaid",
+				"gateway_environment": "Test",
+			}
+		).insert()
+
+	@patch("press.esafe.service.enqueue_sync")
+	def test_payment_renews_only_its_site_and_duplicate_does_not_add_another_month(self, enqueue):
+		invoice = self.invoice(self.first)
+		invoice.settle("Dodo:payment-one", "Card")
+		first_expiry = self.first.reload().paid_until
+		invoice.reload().settle("Dodo:payment-one", "Card")
+		self.assertEqual(self.first.reload().paid_until, first_expiry)
+		self.assertIsNone(self.second.reload().paid_until)
+		self.assertEqual(invoice.reload().status, "Paid")
+
+	def test_submitted_bank_reference_does_not_activate_the_site(self):
+		invoice = self.invoice(self.first)
+		invoice.submit_transfer("bank-reference", "Receipt sent for review")
+		self.assertEqual(invoice.reload().status, "Transfer Pending")
+		self.assertIsNone(self.first.reload().paid_until)
+
+	def test_nonstaff_cannot_approve_a_bank_transfer(self):
+		invoice = self.invoice(self.first)
+		invoice.submit_transfer("bank-reference", "")
+		frappe.set_user("Guest")
+		with self.assertRaisesRegex(frappe.PermissionError, "staff access"):
+			invoice.approve_transfer("received-123", "Checked receipt")
+		self.assertEqual(invoice.reload().status, "Transfer Pending")
+
+	def test_invoice_amount_is_immutable_after_issue(self):
+		invoice = self.invoice(self.first)
+		invoice.amount = 1
+		with self.assertRaisesRegex(frappe.ValidationError, "Issued invoices"):
+			invoice.save()
+
+	def test_customer_cannot_read_another_accounts_service(self):
+		other = create_test_team(country="Sri Lanka")
+		with (
+			patch("press.esafe.access.customer_team", return_value=other),
+			self.assertRaisesRegex(frappe.PermissionError, "does not belong"),
+		):
+			owned_document("ESAFE Service", self.first.name)
+
+	def test_unready_site_has_no_trial_clock(self):
+		self.first.db_set({"ready_at": None, "trial_ends_at": None, "site": None})
+		self.first.synchronize()
+		self.assertIsNone(self.first.reload().trial_ends_at)
+
+	@patch("press.press.doctype.site.site.Site.archive")
+	def test_suspended_esafe_sites_are_not_automatically_archived(self, archive):
+		from press.press.doctype.site.site import archive_suspended_sites
+
+		frappe.db.set_value(
+			"Site",
+			self.first.site,
+			{
+				"status": "Suspended",
+				"suspended_at": add_days(now_datetime(), -40),
+			},
+		)
+		archive_suspended_sites()
+		archive.assert_not_called()
+		self.assertEqual(frappe.db.get_value("Site", self.first.site, "status"), "Suspended")
+
+
+class TestClientEndpointBoundary(FrappeTestCase):
+	def tearDown(self):
+		frappe.db.rollback()
+
+	@patch("press.esafe.access.enabled", return_value=True)
+	@patch("press.esafe.access.is_staff", return_value=False)
+	def test_client_cannot_call_generic_document_or_server_creation_endpoints(self, *_):
+		previous = getattr(frappe.local, "request", None)
+		form = frappe.local.form_dict
+		try:
+			frappe.local.form_dict = frappe._dict()
+			for path in (
+				"/api/method/press.api.client.run_doc_method",
+				"/api/method/press.api.server.new",
+				"/api/resource/Site",
+			):
+				frappe.local.request = frappe._dict(path=path)
+				with self.subTest(path=path), self.assertRaisesRegex(frappe.PermissionError, "client portal"):
+					before_request()
+		finally:
+			frappe.local.request = previous
+			frappe.local.form_dict = form

@@ -2,22 +2,38 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import add_days, get_datetime, now_datetime
 
-from press.esafe.periods import trial_expiry
 from press.esafe.context import operation_flag
+from press.esafe.periods import trial_expiry
 
 
 class CustomerService(Document):
 	def validate(self):
 		previous = self.get_doc_before_save()
 		if previous and not self.flags.esafe_update:
-			for field in ("team", "app", "site", "currency", "interval", "trial_ends_at", "paid_until"):
+			for field in (
+				"team",
+				"app",
+				"site",
+				"currency",
+				"interval",
+				"ready_at",
+				"trial_ends_at",
+				"paid_until",
+				"extended_until",
+			):
 				if previous.get(field) != self.get(field):
 					frappe.throw("Use the ESAFE service actions to change billing or access")
 
 	def expiry(self):
-		values = [get_datetime(value) for value in (
-			self.trial_ends_at, self.paid_until, self.extended_until,
-		) if value]
+		values = [
+			get_datetime(value)
+			for value in (
+				self.trial_ends_at,
+				self.paid_until,
+				self.extended_until,
+			)
+			if value
+		]
 		return max(values) if values else None
 
 	def save_state(self):
@@ -34,6 +50,12 @@ class CustomerService(Document):
 		if not self.site:
 			return
 		site = frappe.get_doc("Site", self.site)
+		if not frappe.db.get_value("Team", self.team, "enabled"):
+			self.staff_hold = 1
+			if site.status == "Active":
+				with operation_flag("esafe_lifecycle"):
+					site.suspend(reason="ESAFE account disabled")
+					site.save(ignore_permissions=True)
 		if site.status == "Archived":
 			self.status = "Archived"
 			self.save_state()
@@ -75,22 +97,26 @@ class CustomerService(Document):
 			if pause:
 				site.suspend(reason="ESAFE billing expiry")
 			else:
-				site.unsuspend(reason="ESAFE confirmed entitlement")
+				site.lift_suspension(reason="ESAFE confirmed entitlement")
 			site.save(ignore_permissions=True)
 
 	def observe_operation(self, site, expired):
 		if self.operation_started_at:
-			jobs = frappe.get_all("Agent Job", filters={
-				"site": self.site, "creation": [">=", self.operation_started_at],
-			}, fields=["status"])
+			jobs = frappe.get_all(
+				"Agent Job",
+				filters={
+					"site": self.site,
+					"creation": [">=", self.operation_started_at],
+				},
+				fields=["status"],
+			)
 			if any(job.status in ("Failure", "Delivery Failure") for job in jobs):
 				self.operation_error = "A site access job failed. Staff must inspect and retry."
 				return
 			if any(job.status in ("Undelivered", "Pending", "Running") for job in jobs):
 				return
-		self.status = "Paused" if expired or site.status == "Suspended" else (
-			"Active" if self.paid_until else "Trial"
-		)
+		paid = self.paid_until and get_datetime(self.paid_until) > now_datetime()
+		self.status = "Paused" if expired or site.status == "Suspended" else ("Active" if paid else "Trial")
 		self.operation_started_at = None
 
 	def extend_trial(self, days, reason):
@@ -113,7 +139,26 @@ def enqueue_sync(name):
 
 
 def synchronize_service(name):
-	frappe.get_doc("ESAFE Service", name).synchronize()
+	try:
+		frappe.get_doc("ESAFE Service", name).synchronize()
+	except Exception:
+		frappe.db.rollback()
+		frappe.db.set_value(
+			"ESAFE Service",
+			name,
+			"operation_error",
+			"Reconciliation failed. Inspect the background job and retry from the staff service page.",
+		)
+		frappe.db.commit()
+		raise
+
+
+def retry_service_operation(name):
+	service = frappe.get_doc("ESAFE Service", name).lock()
+	if service.staff_hold or not service.ready_at or service.status == "Archived":
+		frappe.throw("Resolve staff holds and provisioning issues before retrying access")
+	service.change_site_access(frappe.get_doc("Site", service.site), pause=service.expiry() <= now_datetime())
+	service.save_state()
 
 
 def site_updated(site, method=None):
@@ -126,5 +171,9 @@ def reconcile_services():
 
 	if not enabled():
 		return
-	for name in frappe.get_all("ESAFE Service", filters={"status": ["!=", "Archived"]}, pluck="name"):
+	for name in frappe.get_all(
+		"ESAFE Service",
+		filters={"status": ["!=", "Archived"], "operation_error": ["is", "not set"]},
+		pluck="name",
+	):
 		enqueue_sync(name)

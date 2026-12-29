@@ -1,3 +1,5 @@
+from urllib.parse import urlparse
+
 import frappe
 from frappe.model.document import Document
 
@@ -10,3 +12,8 @@ class ESAFECloudSettings(Document):
 			frappe.throw("Confirm Dodo approval and currency/document checks before enabling live payments")
 		if self.enable_card_payments and not self.get_password("dodo_api_key", raise_exception=False):
 			frappe.throw("Set the Dodo API key before enabling card checkout")
+		if not 1 <= self.invoice_notice_days <= 30:
+			frappe.throw("Set invoice notice between 1 and 30 days")
+		for field in ("terms_url", "privacy_url"):
+			if self.get(field) and urlparse(self.get(field)).scheme != "https":
+				frappe.throw("Terms and privacy links must use HTTPS")

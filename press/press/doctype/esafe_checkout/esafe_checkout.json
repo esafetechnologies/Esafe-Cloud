@@ -1,0 +1,43 @@
+{
+	"doctype": "DocType",
+	"name": "ESAFE Checkout",
+	"module": "Press",
+	"engine": "InnoDB",
+	"autoname": "field:session_id",
+	"fields": [
+		{
+			"fieldname": "session_id",
+			"fieldtype": "Data",
+			"label": "Session ID",
+			"reqd": 1,
+			"unique": 1
+		},
+		{
+			"fieldname": "invoice",
+			"fieldtype": "Link",
+			"options": "ESAFE Invoice",
+			"label": "Invoice",
+			"reqd": 1
+		},
+		{
+			"fieldname": "environment",
+			"fieldtype": "Select",
+			"options": "Test\nLive",
+			"label": "Environment",
+			"reqd": 1
+		}
+	],
+	"field_order": [
+		"session_id",
+		"invoice",
+		"environment"
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"report": 1
+		}
+	],
+	"track_changes": 1
+}

@@ -7,9 +7,32 @@ from press.esafe.periods import money_minor, paid_period
 
 class SiteInvoice(Document):
 	def validate(self):
+		service = frappe.get_doc("ESAFE Service", self.service)
+		if (self.team, self.site, self.currency, self.interval) != (
+			service.team,
+			service.site,
+			service.currency,
+			service.interval,
+		):
+			frappe.throw("The invoice must match its site's account, currency and billing period")
 		previous = self.get_doc_before_save()
+		if not previous and self.status != "Unpaid":
+			frappe.throw("New invoices must be unpaid")
 		if previous and not self.flags.esafe_payment:
-			for field in ("service", "team", "amount", "currency", "interval", "status", "paid_at"):
+			for field in (
+				"service",
+				"team",
+				"site",
+				"amount",
+				"currency",
+				"interval",
+				"status",
+				"paid_at",
+				"period_start",
+				"period_end",
+				"payment_reference",
+				"payment_method",
+			):
 				if previous.get(field) != self.get(field):
 					frappe.throw("Issued invoices can only be changed through payment actions")
 		money_minor(self.amount)
@@ -18,6 +41,8 @@ class SiteInvoice(Document):
 		service = frappe.get_doc("ESAFE Service", self.service).lock()
 		frappe.db.get_value(self.doctype, self.name, "name", for_update=True)
 		self.reload()
+		if not service.ready_at:
+			frappe.throw("The site is not ready for billing")
 		if self.status == "Paid":
 			if self.payment_reference != reference:
 				frappe.throw("This invoice already has a different payment; reconcile it before proceeding")
@@ -37,6 +62,7 @@ class SiteInvoice(Document):
 		enqueue_sync(service.name)
 
 	def submit_transfer(self, reference, note):
+		frappe.get_doc("ESAFE Service", self.service).lock()
 		frappe.db.get_value(self.doctype, self.name, "name", for_update=True)
 		self.reload()
 		if self.status != "Unpaid" or self.checkout_session:
@@ -64,17 +90,30 @@ def ensure_invoice(service):
 	settings = frappe.get_cached_doc("ESAFE Cloud Settings")
 	if not expiry or expiry > add_days(now_datetime(), settings.invoice_notice_days or 7):
 		return
-	if frappe.db.exists("ESAFE Invoice", {"service": service.name, "status": ["in", ["Unpaid", "Transfer Pending"]]}):
+	if frappe.db.exists(
+		"ESAFE Invoice", {"service": service.name, "status": ["in", ["Unpaid", "Transfer Pending"]]}
+	):
 		return
 	product = frappe.get_cached_doc("ESAFE App", service.app)
 	price = product.price_for(service.currency, service.interval)
-	invoice = frappe.get_doc({
-		"doctype": "ESAFE Invoice", "service": service.name, "team": service.team,
-		"site": service.site, "amount": price.amount, "currency": service.currency,
-		"interval": service.interval, "due_at": get_datetime(expiry), "status": "Unpaid",
-		"dodo_product": price.dodo_product, "gateway_environment": settings.dodo_environment,
-	})
+	invoice = frappe.get_doc(
+		{
+			"doctype": "ESAFE Invoice",
+			"service": service.name,
+			"team": service.team,
+			"site": service.site,
+			"amount": price.amount,
+			"currency": service.currency,
+			"interval": service.interval,
+			"due_at": get_datetime(expiry),
+			"status": "Unpaid",
+			"dodo_product": price.dodo_product,
+			"gateway_environment": settings.dodo_environment,
+		}
+	)
 	invoice.insert(ignore_permissions=True)
-	frappe.sendmail(recipients=[frappe.db.get_value("Team", service.team, "user")],
+	frappe.sendmail(
+		recipients=[frappe.db.get_value("Team", service.team, "user")],
 		subject=f"ESAFE CLOUD invoice {invoice.name}",
-		message=f"Your site invoice is ready. Sign in to {frappe.utils.get_url('/cloud')} to review and pay.")
+		message=f"Your site invoice is ready. Sign in to {frappe.utils.get_url('/cloud')} to review and pay.",
+	)

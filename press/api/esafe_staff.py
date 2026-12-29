@@ -3,6 +3,45 @@ import frappe
 from press.esafe.access import require_enabled, require_staff
 
 
+@frappe.whitelist()
+def overview(start=0):
+	require_enabled()
+	require_staff()
+	start = max(0, frappe.utils.cint(start))
+	return {
+		"services": frappe.get_all(
+			"ESAFE Service",
+			fields=[
+				"name",
+				"site",
+				"app",
+				"team",
+				"status",
+				"staff_hold",
+				"trial_ends_at",
+				"paid_until",
+				"operation_error",
+			],
+			order_by="creation desc",
+			start=start,
+			page_length=50,
+		),
+		"transfers": frappe.get_all(
+			"ESAFE Invoice",
+			filters={"status": "Transfer Pending"},
+			fields=["name", "site", "amount", "currency", "transfer_reference", "transfer_note"],
+			order_by="creation",
+			page_length=50,
+		),
+		"payment_reviews": frappe.get_all(
+			"ESAFE Payment Event",
+			filters={"status": "Review Required"},
+			fields=["name", "event_type", "invoice", "note"],
+			page_length=50,
+		),
+	}
+
+
 @frappe.whitelist(methods=["POST"])
 def extend_service(service, days, reason):
 	require_enabled()
@@ -48,6 +87,20 @@ def retry_access(service, reason):
 	document.operation_started_at = None
 	document.save_state()
 	document.add_comment("Info", f"Access retry requested by {frappe.session.user}: {reason}")
-	from press.esafe.service import enqueue_sync
+	frappe.enqueue(
+		"press.esafe.service.retry_service_operation", name=document.name, enqueue_after_commit=True
+	)
 
-		enqueue_sync(document.name)
+
+@frappe.whitelist(methods=["POST"])
+def retry_payment(event):
+	require_enabled()
+	require_staff()
+	document = frappe.get_doc("ESAFE Payment Event", event)
+	if not document.payment_id or document.status != "Review Required":
+		frappe.throw("Select a payment requiring reconciliation")
+	from press.esafe.dodo import process_event
+
+	process_event(document)
+	document.add_comment("Info", f"Payment reconciliation requested by {frappe.session.user}")
+	document.save(ignore_permissions=True)

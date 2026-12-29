@@ -1633,6 +1633,8 @@ class Team(Document):
 		sites_to_suspend = self.get_sites_to_suspend()
 		for site in sites_to_suspend:
 			try:
+				if reason == "Unpaid Invoices" and frappe.get_doc("Site", site).get("esafe_service"):
+					continue
 				Site("Site", site).suspend(reason)
 			except Exception:
 				log_error("Failed to Suspend Sites", traceback=frappe.get_traceback())
@@ -1680,6 +1682,7 @@ class Team(Document):
 		suspended_sites = [
 			d.name for d in frappe.db.get_all("Site", {"team": self.name, "status": "Suspended"})
 		]
+		suspended_sites = [name for name in suspended_sites if not frappe.get_doc("Site", name).get("esafe_service")]
 		workloads_before = list(Bench.get_workloads(suspended_sites))
 		for site in suspended_sites:
 			Site("Site", site).unsuspend(reason)
@@ -2057,6 +2060,11 @@ def has_permission(doc, ptype, user):
 
 
 def validate_site_creation(doc, method):
+	if doc.get("esafe_service"):
+		from press.esafe.install import validate_site_creation as validate_esafe_site
+
+		validate_esafe_site(doc)
+		return
 	if frappe.session.user == "Administrator":
 		return
 	if not doc.team:

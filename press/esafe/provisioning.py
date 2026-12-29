@@ -15,10 +15,16 @@ def create_service(app, site_name, currency, interval):
 	product.validate()
 	product.price_for(currency, interval)
 	validate_request(team.name, site_name)
-	service = frappe.get_doc({
-		"doctype": "ESAFE Service", "team": team.name, "app": product.name,
-		"requested_name": site_name, "currency": currency, "interval": interval,
-	}).insert(ignore_permissions=True)
+	service = frappe.get_doc(
+		{
+			"doctype": "ESAFE Service",
+			"team": team.name,
+			"app": product.name,
+			"requested_name": site_name,
+			"currency": currency,
+			"interval": interval,
+		}
+	).insert(ignore_permissions=True)
 	site = create_frappe_site(service, product)
 	service.site = site.name
 	service.save_state()
@@ -37,13 +43,22 @@ def create_frappe_site(service, product):
 	bench = frappe.get_doc("Bench", product.bench)
 	if bench.status != "Active":
 		frappe.throw("This app is temporarily unavailable for new sites")
-	site = frappe.get_doc({
-		"doctype": "Site", "subdomain": service.requested_name, "domain": product.domain,
-		"team": service.team, "bench": bench.name, "server": bench.server,
-		"group": bench.group, "cluster": bench.cluster, "free": 1,
-		"subscription_plan": product.site_plan, "esafe_service": service.name,
-		"apps": [{"app": row.app} for row in product.apps],
-	})
+	site = frappe.get_doc(
+		{
+			"doctype": "Site",
+			"subdomain": service.requested_name,
+			"domain": product.domain,
+			"team": service.team,
+			"bench": bench.name,
+			"server": bench.server,
+			"group": bench.group,
+			"cluster": bench.cluster,
+			"free": 1,
+			"subscription_plan": product.site_plan,
+			"esafe_service": service.name,
+			"apps": [{"app": row.app} for row in product.apps],
+		}
+	)
 	with operation_flag("esafe_provisioning"):
 		site.insert(ignore_permissions=True)
 	return site

@@ -151,6 +151,13 @@
 			"fieldtype": "Small Text",
 			"label": "Gateway Invoice Url",
 			"read_only": 1
+		},
+		{
+			"fieldname": "checkout_attempt",
+			"fieldtype": "Int",
+			"label": "Checkout Attempt",
+			"default": "0",
+			"read_only": 1
 		}
 	],
 	"field_order": [
@@ -174,7 +181,8 @@
 		"checkout_started_at",
 		"dodo_product",
 		"gateway_environment",
-		"gateway_invoice_url"
+		"gateway_invoice_url",
+		"checkout_attempt"
 	],
 	"permissions": [
 		{
@@ -185,6 +193,16 @@
 			"delete": 0,
 			"report": 1,
 			"export": 1
+		},
+		{
+			"role": "Press Billing Manager",
+			"read": 1,
+			"report": 1
+		},
+		{
+			"role": "Press Admin",
+			"read": 1,
+			"report": 1
 		}
 	],
 	"track_changes": 1

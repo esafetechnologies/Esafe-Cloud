@@ -2555,6 +2555,9 @@ class Site(Document, TagHelpers):
 	@dashboard_whitelist()
 	@site_action(["Active", "Broken", "Inactive", "Suspended"])
 	def archive(self, site_name=None, reason=None, force=False, create_offsite_backup=True):
+		from press.esafe.access import guard_site_archive
+
+		guard_site_archive(self)
 		agent = Agent(self.server)
 		self.ready_for_move()
 		job = agent.archive_site(self, site_name, force, create_offsite_backup)
@@ -3620,6 +3623,8 @@ class Site(Document, TagHelpers):
 
 	@frappe.whitelist()
 	def suspend(self, reason=None, skip_reload=False):
+		if self.get("esafe_service") and not frappe.flags.get("esafe_lifecycle"):
+			frappe.db.set_value("ESAFE Service", self.esafe_service, "staff_hold", 1)
 		log_site_activity(self.name, "Suspend Site", reason)
 		self.status = "Suspended"
 		self.suspended_at = frappe.utils.now_datetime()
@@ -3732,6 +3737,8 @@ class Site(Document, TagHelpers):
 		return frappe.get_cached_value("Cluster", self.cluster, "status") == "Archived"
 
 	def can_charge_for_subscription(self, subscription=None):
+		if self.get("esafe_service"):
+			return False
 		today = frappe.utils.getdate()
 		return (
 			self.status not in ["Archived", "Suspended"]
@@ -6378,6 +6385,8 @@ def archive_suspended_sites():
 		.limit(archive_at_once)
 	)
 	# The account deletion archives these itself, without an offsite backup
+	if frappe.get_meta("Site").has_field("esafe_service"):
+		query = query.where(SiteTable.esafe_service.isnull() | (SiteTable.esafe_service == ""))
 	if teams := get_teams_scheduled_for_deletion():
 		query = query.where(SiteTable.team.notin(teams))
 	sites_to_drop = query.run(as_dict=True)

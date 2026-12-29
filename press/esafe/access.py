@@ -4,13 +4,13 @@ import frappe
 
 STAFF_ROLES = {"System Manager", "Press Admin", "Press Billing Manager"}
 AUTH_METHODS = {
-	"login", "logout", "frappe.auth.get_logged_user",
-	"press.api.account.signup", "press.api.account.verify_otp",
-	"press.api.account.setup_account", "press.api.account.get_account_request",
-	"press.api.account.get_countries", "press.api.account.get_country_list",
+	"login",
+	"logout",
+	"frappe.auth.get_logged_user",
 	"frappe.core.doctype.user.user.reset_password",
 	"frappe.core.doctype.user.user.update_password",
 	"frappe.core.doctype.user.user.test_password_strength",
+	"frappe.www.login.login_via_key",
 }
 
 
@@ -20,13 +20,18 @@ def enabled():
 
 def is_staff():
 	return frappe.session.user == "Administrator" or (
-		frappe.session.user != "Guest" and bool(STAFF_ROLES.intersection(frappe.get_roles()))
+		frappe.session.user != "Guest"
+		and frappe.get_cached_value("User", frappe.session.user, "user_type") == "System User"
 	)
 
 
 def require_staff():
-	if not is_staff():
+	if not can_manage():
 		frappe.throw("ESAFE staff access is required", frappe.PermissionError)
+
+
+def can_manage():
+	return frappe.session.user == "Administrator" or bool(STAFF_ROLES.intersection(frappe.get_roles()))
 
 
 def require_admin():
@@ -82,4 +87,6 @@ def managed_site_names():
 def guard_site_archive(site):
 	if site.get("esafe_service"):
 		require_admin()
+		if not getattr(frappe.local, "request", None) and not frappe.flags.get("esafe_manual_delete"):
+			frappe.throw("ESAFE sites require an explicit administrator deletion request")
 		site.add_comment("Info", f"Administrator requested site deletion: {frappe.session.user}")

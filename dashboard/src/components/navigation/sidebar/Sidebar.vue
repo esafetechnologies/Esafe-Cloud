@@ -96,6 +96,12 @@ watch(router.currentRoute, () => {
 
 const userDropdownOptions = [
 	{
+		label: 'ESAFE Management',
+		icon: LucideGlobe,
+		condition: () => Boolean(window.esafe_cloud_enabled && window.esafe_can_manage),
+		onClick: () => window.location.assign('/esafe-admin'),
+	},
+	{
 		label: 'Change Team',
 		icon: 'command',
 		condition: () =>

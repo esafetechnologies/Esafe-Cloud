@@ -189,8 +189,10 @@ doc_events = {
 		"on_trash": "press.api.account.clear_country_list_cache",
 	},
 	"Site": {
+		"validate": "press.esafe.install.validate_site_link",
 		"before_insert": "press.press.doctype.team.team.validate_site_creation",
 		"after_insert": "press.press.doctype.press_role.press_role.create_user_resource",
+		"on_update": "press.esafe.service.site_updated",
 	},
 	"Marketplace App Subscription": {
 		"on_update": "press.press.doctype.storage_integration_subscription.storage_integration_subscription.create_after_insert",
@@ -320,6 +322,7 @@ scheduler_events = {
 		"press.saas.doctype.product_trial.product_trial.archive_standby_sites_of_disabled_pooling_products",
 	],
 	"all": [
+		"press.esafe.service.reconcile_services",
 		"press.auth.flush",
 		"press.press.doctype.site.sync.sync_setup_wizard_status",
 		"press.press.doctype.agent_job.agent_job.flush",
@@ -524,6 +527,7 @@ on_login = "press.overrides.on_login"
 
 before_request = [
 	"press.overrides.before_request",
+	"press.esafe.access.before_request",
 	"press.access.staff_roles.use_saved_document",
 	"press.access.staff_roles.check_staff_role",
 	"press.telemetry.monitor.add_user_context",
@@ -623,6 +627,7 @@ persistent_cache_keys = [
 
 before_migrate = ["press.overrides.before_after_migrate"]
 after_migrate = [
+	"press.esafe.install.after_migrate",
 	"press.overrides.before_after_migrate",
 	"press.api.account.clear_country_list_cache",
 	"press.access.core_permissions.sync_core_permissions",
