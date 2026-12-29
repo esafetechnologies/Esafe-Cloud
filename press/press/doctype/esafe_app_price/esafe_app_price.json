@@ -1,0 +1,45 @@
+{
+	"doctype": "DocType",
+	"name": "ESAFE App Price",
+	"module": "Press",
+	"engine": "InnoDB",
+	"autoname": "hash",
+	"fields": [
+		{
+			"fieldname": "currency",
+			"fieldtype": "Select",
+			"label": "Currency",
+			"options": "LKR\nUSD",
+			"reqd": 1
+		},
+		{
+			"fieldname": "interval",
+			"fieldtype": "Select",
+			"label": "Interval",
+			"options": "Monthly\nYearly",
+			"reqd": 1
+		},
+		{
+			"fieldname": "amount",
+			"fieldtype": "Currency",
+			"label": "Amount",
+			"options": "currency",
+			"reqd": 1
+		},
+		{
+			"fieldname": "dodo_product",
+			"fieldtype": "Data",
+			"label": "Dodo Product",
+			"description": "A tax-inclusive, fixed-price, one-time Dodo product matching this amount and currency."
+		}
+	],
+	"field_order": [
+		"currency",
+		"interval",
+		"amount",
+		"dodo_product"
+	],
+	"permissions": [],
+	"track_changes": 0,
+	"istable": 1
+}

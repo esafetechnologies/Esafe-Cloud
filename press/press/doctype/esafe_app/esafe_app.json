@@ -1,0 +1,97 @@
+{
+	"doctype": "DocType",
+	"name": "ESAFE App",
+	"module": "Press",
+	"engine": "InnoDB",
+	"autoname": "field:title",
+	"fields": [
+		{
+			"fieldname": "title",
+			"fieldtype": "Data",
+			"label": "Title",
+			"reqd": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "published",
+			"fieldtype": "Check",
+			"label": "Published",
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "description",
+			"fieldtype": "Small Text",
+			"label": "Description"
+		},
+		{
+			"fieldname": "runtime",
+			"fieldtype": "Select",
+			"label": "Runtime",
+			"options": "Frappe\nNon-Frappe",
+			"default": "Frappe",
+			"reqd": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "repository_url",
+			"fieldtype": "Data",
+			"label": "Repository Url",
+			"description": "ESAFE repository; staff manage GitHub authentication and releases through App Source and Release Group."
+		},
+		{
+			"fieldname": "bench",
+			"fieldtype": "Link",
+			"label": "Bench",
+			"options": "Bench"
+		},
+		{
+			"fieldname": "site_plan",
+			"fieldtype": "Link",
+			"label": "Site Plan",
+			"options": "Site Plan"
+		},
+		{
+			"fieldname": "domain",
+			"fieldtype": "Link",
+			"label": "Domain",
+			"options": "Root Domain"
+		},
+		{
+			"fieldname": "apps",
+			"fieldtype": "Table",
+			"label": "Apps",
+			"options": "ESAFE App Dependency"
+		},
+		{
+			"fieldname": "prices",
+			"fieldtype": "Table",
+			"label": "Prices",
+			"options": "ESAFE App Price"
+		}
+	],
+	"field_order": [
+		"title",
+		"published",
+		"description",
+		"runtime",
+		"repository_url",
+		"bench",
+		"site_plan",
+		"domain",
+		"apps",
+		"prices"
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 0,
+			"report": 1,
+			"export": 1
+		}
+	],
+	"track_changes": 1,
+	"title_field": "title"
+}

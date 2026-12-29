@@ -1,0 +1,113 @@
+{
+	"doctype": "DocType",
+	"name": "ESAFE Cloud Settings",
+	"module": "Press",
+	"engine": "InnoDB",
+	"autoname": "hash",
+	"fields": [
+		{
+			"fieldname": "company_name",
+			"fieldtype": "Data",
+			"label": "Company Name",
+			"default": "ESAFE CLOUD",
+			"reqd": 1
+		},
+		{
+			"fieldname": "support_email",
+			"fieldtype": "Data",
+			"label": "Support Email",
+			"options": "Email"
+		},
+		{
+			"fieldname": "max_sites_per_team",
+			"fieldtype": "Int",
+			"label": "Max Sites Per Team",
+			"default": "3",
+			"reqd": 1
+		},
+		{
+			"fieldname": "invoice_notice_days",
+			"fieldtype": "Int",
+			"label": "Invoice Notice Days",
+			"default": "7",
+			"reqd": 1
+		},
+		{
+			"fieldname": "bank_lkr",
+			"fieldtype": "Small Text",
+			"label": "Bank Lkr"
+		},
+		{
+			"fieldname": "bank_usd",
+			"fieldtype": "Small Text",
+			"label": "Bank Usd"
+		},
+		{
+			"fieldname": "terms_url",
+			"fieldtype": "Data",
+			"label": "Terms Url"
+		},
+		{
+			"fieldname": "privacy_url",
+			"fieldtype": "Data",
+			"label": "Privacy Url"
+		},
+		{
+			"fieldname": "enable_card_payments",
+			"fieldtype": "Check",
+			"label": "Enable Card Payments"
+		},
+		{
+			"fieldname": "dodo_environment",
+			"fieldtype": "Select",
+			"label": "Dodo Environment",
+			"options": "Test\nLive",
+			"default": "Test",
+			"reqd": 1
+		},
+		{
+			"fieldname": "live_payments_approved",
+			"fieldtype": "Check",
+			"label": "Live Payments Approved",
+			"description": "Confirm merchant approval, LKR/USD checkout and payout support, and invoice/tax handling before enabling live payments."
+		},
+		{
+			"fieldname": "dodo_api_key",
+			"fieldtype": "Password",
+			"label": "Dodo Api Key"
+		},
+		{
+			"fieldname": "dodo_webhook_secret",
+			"fieldtype": "Password",
+			"label": "Dodo Webhook Secret"
+		}
+	],
+	"field_order": [
+		"company_name",
+		"support_email",
+		"max_sites_per_team",
+		"invoice_notice_days",
+		"bank_lkr",
+		"bank_usd",
+		"terms_url",
+		"privacy_url",
+		"enable_card_payments",
+		"dodo_environment",
+		"live_payments_approved",
+		"dodo_api_key",
+		"dodo_webhook_secret"
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 0,
+			"report": 1,
+			"export": 1
+		}
+	],
+	"track_changes": 1,
+	"issingle": 1
+}

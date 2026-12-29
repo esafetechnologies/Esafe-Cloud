@@ -1,0 +1,72 @@
+{
+	"doctype": "DocType",
+	"name": "ESAFE Payment Event",
+	"module": "Press",
+	"engine": "InnoDB",
+	"autoname": "field:event_id",
+	"fields": [
+		{
+			"fieldname": "event_id",
+			"fieldtype": "Data",
+			"label": "Event Id",
+			"unique": 1,
+			"reqd": 1,
+			"read_only": 1
+		},
+		{
+			"fieldname": "event_type",
+			"fieldtype": "Data",
+			"label": "Event Type",
+			"read_only": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "payment_id",
+			"fieldtype": "Data",
+			"label": "Payment Id",
+			"read_only": 1
+		},
+		{
+			"fieldname": "invoice",
+			"fieldtype": "Link",
+			"label": "Invoice",
+			"options": "ESAFE Invoice",
+			"read_only": 1
+		},
+		{
+			"fieldname": "status",
+			"fieldtype": "Select",
+			"label": "Status",
+			"options": "Received\nProcessed\nReview Required",
+			"default": "Received",
+			"read_only": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "note",
+			"fieldtype": "Small Text",
+			"label": "Note",
+			"read_only": 1
+		}
+	],
+	"field_order": [
+		"event_id",
+		"event_type",
+		"payment_id",
+		"invoice",
+		"status",
+		"note"
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 0,
+			"report": 1,
+			"export": 1
+		}
+	],
+	"track_changes": 1
+}

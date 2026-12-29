@@ -1,0 +1,22 @@
+{
+	"doctype": "DocType",
+	"name": "ESAFE App Dependency",
+	"module": "Press",
+	"engine": "InnoDB",
+	"autoname": "hash",
+	"fields": [
+		{
+			"fieldname": "app",
+			"fieldtype": "Link",
+			"label": "App",
+			"options": "App",
+			"reqd": 1
+		}
+	],
+	"field_order": [
+		"app"
+	],
+	"permissions": [],
+	"track_changes": 0,
+	"istable": 1
+}
