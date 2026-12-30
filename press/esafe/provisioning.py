@@ -61,8 +61,8 @@ def validate_request(team, site_name):
 
 
 def validate_requested_name(site_name):
-	if not isinstance(site_name, str) or not re.fullmatch(r"[a-z][a-z0-9-]{3,30}[a-z0-9]", site_name):
-		frappe.throw("Use 5 to 32 lowercase letters, numbers or hyphens; start with a letter")
+	if not isinstance(site_name, str) or not re.fullmatch(r"[a-z][a-z0-9-]{2,30}[a-z0-9]", site_name):
+		frappe.throw("Use 4 to 32 lowercase letters, numbers or hyphens; start with a letter")
 
 
 def create_frappe_site(service, product):
