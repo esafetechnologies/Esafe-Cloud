@@ -288,3 +288,68 @@ class TestSchedulerCompatibility(FrappeTestCase):
 			self.assertEqual(scheduled_job_arguments("poll-job"), {})
 		with patch("press.overrides.run_scheduled_job", version_16):
 			self.assertEqual(scheduled_job_arguments("poll-job"), {"scheduled_job_type": "poll-job"})
+
+
+class TestPortalLogin(FrappeTestCase):
+	def setUp(self):
+		from werkzeug.wrappers import Request
+
+		self.request = getattr(frappe.local, "request", None)
+		self.form = frappe.local.form_dict
+		self.redirect = frappe.local.flags.get("redirect_location")
+		frappe.local.request = Request.from_values(base_url="https://cloud.example", path="/login")
+		frappe.local.form_dict = frappe._dict()
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.local.request = self.request
+		frappe.local.form_dict = self.form
+		frappe.local.flags.redirect_location = self.redirect
+		frappe.db.rollback()
+
+	@patch("press.esafe.access.enabled", return_value=True)
+	def test_guest_can_render_framework_login_without_dashboard_redirect_loop(self, _):
+		from press.www.login import get_context
+
+		frappe.set_user("Guest")
+		context = get_context(frappe._dict())
+		self.assertEqual(context.title, "Login")
+		self.assertEqual(context.app_name, "ESAFE CLOUD")
+		self.assertTrue(context.disable_signup)
+		self.assertTrue(frappe.get_template("press/www/login.html"))
+
+	@patch("press.esafe.access.enabled", return_value=True)
+	def test_logged_in_administrator_is_sent_to_esafe_management(self, _):
+		from press.www.login import get_context
+
+		frappe.set_user("Administrator")
+		with self.assertRaises(frappe.Redirect):
+			get_context(frappe._dict())
+		self.assertEqual(frappe.local.flags.redirect_location, "/esafe-admin")
+
+	@patch("press.esafe.access.enabled", return_value=True)
+	def test_administrator_login_rejects_redirect_to_another_origin(self, _):
+		from press.www.login import get_context
+
+		frappe.set_user("Administrator")
+		frappe.local.form_dict["redirect-to"] = "https://other.example/collect"
+		with self.assertRaises(frappe.Redirect):
+			get_context(frappe._dict())
+		self.assertEqual(frappe.local.flags.redirect_location, "/esafe-admin")
+
+	def test_staff_route_loads_controller_and_rejects_guest_access(self):
+		from frappe.website.page_renderers.template_page import TemplatePage
+
+		frappe.set_user("Guest")
+		page = TemplatePage("esafe-admin")
+		page.set_pymodule()
+		self.assertEqual(page.pymodule_name, "press.www.esafe_admin")
+		with self.assertRaisesRegex(frappe.PermissionError, "staff access"):
+			page.get_html()
+
+	def test_invoice_route_loads_ownership_checking_controller(self):
+		from frappe.website.page_renderers.template_page import TemplatePage
+
+		page = TemplatePage("cloud-invoice")
+		page.set_pymodule()
+		self.assertEqual(page.pymodule_name, "press.www.cloud_invoice")

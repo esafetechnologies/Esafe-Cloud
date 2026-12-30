@@ -4,12 +4,17 @@
 from urllib.parse import urlencode, urlparse
 
 import frappe
+from frappe.www.login import get_context as framework_login_context
 
 no_cache = 1
 
 
 def get_context(context):
-	"""Send /login to the dashboard login, keeping Frappe's `redirect-to` as `redirect`."""
+	"""Render the framework login for ESAFE; retain the legacy dashboard otherwise."""
+	from press.esafe.access import enabled
+
+	if enabled():
+		return esafe_login_context(context)
 	redirect = same_origin_path(frappe.form_dict.get("redirect-to"))
 	location = "/dashboard/login"
 	if redirect:
@@ -17,6 +22,23 @@ def get_context(context):
 
 	frappe.local.flags.redirect_location = location
 	raise frappe.Redirect(302)
+
+
+def esafe_login_context(context):
+	from press.esafe.access import is_staff
+
+	if frappe.session.user != "Guest":
+		frappe.local.flags.redirect_location = (
+			(same_origin_path(frappe.form_dict.get("redirect-to")) or "/esafe-admin")
+			if is_staff()
+			else "/cloud"
+		)
+		raise frappe.Redirect(302)
+	context = framework_login_context(context)
+	context.app_name = frappe.get_cached_doc("ESAFE Cloud Settings").company_name or "ESAFE CLOUD"
+	context.disable_signup = True
+	context.login_name_placeholder = "Email or Administrator"
+	return context
 
 
 def same_origin_path(url: str | None) -> str | None:
