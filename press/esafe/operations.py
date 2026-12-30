@@ -10,16 +10,17 @@ def configuration_report():
 	require_enabled()
 	require_staff()
 	settings = frappe.get_cached_doc("Press Settings")
+	cloud = frappe.get_cached_doc("ESAFE Cloud Settings")
 	return {
 		"checked_at": now_datetime().isoformat(),
 		"scope": "Configuration and recorded state only; remote health is not probed.",
-		"checks": [monitor_check(settings), log_check(settings), ai_check(settings)],
+		"checks": [monitor_check(settings), log_check(settings), ai_check(settings), *launch_checks(cloud)],
 		"servers": frappe.get_all(
 			"Server", fields=["name", "status", "cluster"], order_by="name", limit_page_length=100
 		),
 		"failed_jobs": frappe.get_all(
 			"Agent Job",
-			filters={"status": "Failure"},
+			filters={"status": ["in", ["Failure", "Delivery Failure"]]},
 			fields=["name", "job_type", "server", "site", "creation"],
 			order_by="creation desc",
 			limit_page_length=10,
@@ -85,3 +86,61 @@ def ai_check(settings):
 
 def issue(component, status, detail):
 	return {"component": component, "status": status, "detail": detail}
+
+
+def launch_checks(settings):
+	checks = [
+		(
+			"Registration policies",
+			bool(settings.terms_url and settings.privacy_url),
+			"Set approved HTTPS terms and privacy URLs in ESAFE Cloud Settings.",
+		),
+		(
+			"LKR bank transfers",
+			bool(settings.bank_lkr),
+			"Set the actual LKR bank instructions in ESAFE Cloud Settings.",
+		),
+		(
+			"USD bank transfers",
+			bool(settings.bank_usd),
+			"Set the actual USD bank instructions in ESAFE Cloud Settings.",
+		),
+		(
+			"Support contact",
+			bool(settings.support_email),
+			"Set the ESAFE support email in ESAFE Cloud Settings.",
+		),
+		(
+			"Outbound email",
+			bool(frappe.db.exists("Email Account", {"enable_outgoing": 1})),
+			"Configure and test an outgoing Email Account before opening signup.",
+		),
+		(
+			"Customer app catalog",
+			bool(frappe.db.exists("ESAFE App", {"published": 1})),
+			"Publish a validated ESAFE app with prices, a prepared bench and required dependencies.",
+		),
+	]
+	result = [
+		issue(
+			label,
+			"Configured" if configured else "Missing",
+			"Configuration exists; validate the customer flow." if configured else instruction,
+		)
+		for label, configured, instruction in checks
+	]
+	card_status = "Disabled"
+	if settings.enable_card_payments:
+		card_status = (
+			"Live configured"
+			if settings.dodo_environment == "Live" and settings.live_payments_approved
+			else "Test / approval pending"
+		)
+	result.append(
+		issue(
+			"Card payments",
+			card_status,
+			"Dodo merchant approval, matching one-time products and verified webhook tests are required for live checkout.",
+		)
+	)
+	return result

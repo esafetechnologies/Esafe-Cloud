@@ -13,6 +13,7 @@ let account
 let selectedProduct
 let selectedService
 let selectedInvoice
+let progressTimer
 
 async function loadAccount() {
 	account = await request('account')
@@ -57,6 +58,8 @@ function siteRow(service) {
 			element('p', 'An access update needs attention. Our team can help.'),
 		)
 	const actions = element('div', undefined, 'site-actions')
+	if (['Creating', 'Failed'].includes(service.status))
+		actions.append(button('Setup progress', () => showProgress(service.name)))
 	if (
 		['Trial', 'Active', 'Sandbox'].includes(service.status) &&
 		service.site &&
@@ -71,6 +74,31 @@ function siteRow(service) {
 	actions.append(button('Invoices & payments', () => showInvoices(service)))
 	row.append(detail, actions)
 	return row
+}
+
+async function showProgress(service) {
+	clearTimeout(progressTimer)
+	const dialog = document.getElementById('progress-dialog')
+	dialog.dataset.service = service
+	if (!dialog.open) dialog.showModal()
+	const data = await request('provisioning_progress', { service })
+	if (!dialog.open || dialog.dataset.service !== service) return
+	const content = document.getElementById('progress-content')
+	content.replaceChildren(element('h3', data.stage), element('p', data.message))
+	content.append(
+		element(
+			'p',
+			`Setup time: ${Math.floor(data.elapsed_seconds / 60)} minutes`,
+		),
+	)
+	for (const job of data.jobs)
+		content.append(element('p', `${job.stage}: ${job.status}`))
+	if (!data.ready && dialog.open)
+		progressTimer = setTimeout(() => {
+			if (dialog.open)
+				showProgress(service).catch((error) => notice(error.message, true))
+		}, 15000)
+	if (data.ready) await loadAccount()
 }
 
 async function loadCatalog() {
@@ -107,7 +135,8 @@ async function loadCatalog() {
 
 function updateSiteAddress() {
 	const name = document.querySelector('#create-form [name="site_name"]')
-	document.getElementById('site-address').textContent = (name.value || 'business-name') + '.' + selectedProduct.domain
+	document.getElementById('site-address').textContent =
+		(name.value || 'business-name') + '.' + selectedProduct.domain
 }
 
 function updatePrice() {
@@ -252,7 +281,7 @@ async function start() {
 	createForm.addEventListener('change', updatePrice)
 	createForm.elements.site_name.addEventListener('input', updateSiteAddress)
 	bindForm('create-form', async (form) => {
-		await request(
+		const service = await request(
 			'create_site',
 			{ app: selectedProduct.name, ...Object.fromEntries(new FormData(form)) },
 			true,
@@ -260,6 +289,7 @@ async function start() {
 		document.getElementById('create-dialog').close()
 		notice('Your site is being created. Your trial starts when it is ready.')
 		await loadAccount()
+		await showProgress(service.name)
 	})
 	bindForm('transfer-form', async (form) => {
 		await request(

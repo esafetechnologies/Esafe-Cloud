@@ -109,6 +109,15 @@ async function refresh() {
 		data.services.map((service) => {
 			const actions = element('div')
 			actions.append(
+				button(service.staff_hold ? 'Release hold' : 'Hold access', () =>
+					openAction(
+						'set_service_hold',
+						{ service: service.name, hold: service.staff_hold ? 0 : 1 },
+						service.staff_hold ? 'Release staff hold' : 'Apply staff hold',
+					),
+				),
+			)
+			actions.append(
 				button('Extend access', () =>
 					openAction(
 						'extend_service',
@@ -161,12 +170,23 @@ document.getElementById('check-infrastructure').onclick = (event) =>
 			check.status,
 			check.detail,
 		])
-		for (const server of report.servers)
-			rows.push([
-				server.name,
-				server.status,
-				`Cluster: ${server.cluster || 'Unassigned'}`,
-			])
+		for (const server of report.servers) {
+			const controls = element('div', undefined, 'site-actions')
+			controls.append(
+				button('Maintenance details', () => showServer(server.name)),
+			)
+			controls.append(
+				button('Check Agent connection', async () => {
+					const probe = await staffRequest(
+						'probe_server',
+						{ server: server.name },
+						true,
+					)
+					notice(`${probe.server}: Agent responded at ${probe.checked_at}.`)
+				}),
+			)
+			rows.push([server.name, server.status, controls])
+		}
 		for (const job of report.failed_jobs) {
 			const link = element('a', `Inspect ${job.job_type}`)
 			link.href = `/app/agent-job/${encodeURIComponent(job.name)}`
@@ -177,6 +197,29 @@ document.getElementById('check-infrastructure').onclick = (event) =>
 			.getElementById('infrastructure')
 			.prepend(element('p', report.scope))
 	})
+async function showServer(server) {
+	const report = await staffRequest('server_detail', { server })
+	const rows = report.benches.map((bench) => [
+		bench.name,
+		bench.status,
+		bench.group,
+	])
+	for (const site of report.sites)
+		rows.push([site.name, site.status, site.bench])
+	for (const backup of report.recent_backups)
+		rows.push([
+			`Backup ${backup.site}`,
+			backup.status,
+			`${backup.creation} · ${backup.offsite ? 'Offsite' : 'Local'}`,
+		])
+	table('infrastructure', ['Resource', 'Recorded state', 'Details'], rows)
+	const target = document.getElementById('infrastructure')
+	target.prepend(element('h3', server), element('p', report.limits))
+	const link = element('a', 'Open server operations', 'button secondary')
+	link.href = `/app/server/${encodeURIComponent(server)}`
+	target.append(link)
+}
+
 document.getElementById('previous').onclick = (event) =>
 	action(event.target, async () => {
 		offset = Math.max(0, offset - 50)

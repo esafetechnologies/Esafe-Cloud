@@ -77,13 +77,18 @@ class CustomerService(Document):
 		ensure_invoice(self)
 
 	def reconcile_access(self, site):
+		if self.operation_started_at:
+			self.observe_operation(
+				site, expired=bool(self.staff_hold or not self.expiry() or self.expiry() <= now_datetime())
+			)
+			if self.operation_started_at or self.operation_error:
+				self.save_state()
+				return
 		if self.staff_hold:
-			self.status = "Staff Hold"
-			self.save_state()
+			self.reconcile_hold(site)
 			return
 		if self.environment in ("Development", "Beta"):
-			self.status = "Sandbox" if site.status == "Active" else "Maintenance"
-			self.save_state()
+			self.reconcile_sandbox(site)
 			return
 		expired = not self.expiry() or self.expiry() <= now_datetime()
 		if expired and site.status == "Active":
@@ -94,6 +99,45 @@ class CustomerService(Document):
 			self.observe_operation(site, expired)
 		self.save_state()
 
+	def reconcile_hold(self, site):
+		if site.status == "Active":
+			self.change_site_access(site, pause=True)
+		elif site.status == "Suspended" and self.operation_started_at:
+			self.observe_operation(site, expired=True)
+		self.status = "Staff Hold"
+		self.save_state()
+
+	def reconcile_sandbox(self, site):
+		if site.status == "Suspended" and self.paused_by_billing:
+			self.change_site_access(site, pause=False)
+		elif site.status == "Active":
+			if self.operation_started_at:
+				self.observe_operation(site, expired=False)
+			if not self.operation_started_at:
+				self.status = "Sandbox"
+		else:
+			self.status = "Maintenance"
+		self.save_state()
+
+	def set_staff_hold(self, hold, reason):
+		from press.esafe.access import require_staff
+
+		require_staff()
+		self.lock()
+		if self.status == "Archived" or not isinstance(reason, str) or not reason.strip():
+			frappe.throw("Select a retained service and provide a reason for the staff hold action")
+		if self.operation_error:
+			frappe.throw("Inspect and retry the failed access operation before changing the hold")
+		if not hold and not frappe.db.get_value("Team", self.team, "enabled"):
+			frappe.throw("Enable the account before releasing its staff hold")
+		self.staff_hold = int(hold)
+		self.save_state()
+		self.add_comment(
+			"Info",
+			f"Staff hold {'applied' if hold else 'released'} by {frappe.session.user}: {reason.strip()}",
+		)
+		enqueue_sync(self.name)
+
 	def change_site_access(self, site, pause):
 		if self.operation_error:
 			return
@@ -102,10 +146,21 @@ class CustomerService(Document):
 		self.status = "Pausing" if pause else "Resuming"
 		with operation_flag("esafe_lifecycle"):
 			if pause:
-				site.suspend(reason="ESAFE billing expiry")
+				site.suspend(reason="ESAFE staff hold" if self.staff_hold else "ESAFE billing expiry")
 			else:
 				site.lift_suspension(reason="ESAFE confirmed entitlement")
 			site.save(ignore_permissions=True)
+
+	def has_pending_access_jobs(self):
+		return self.operation_started_at and frappe.db.exists(
+			"Agent Job",
+			{
+				"site": self.site,
+				"creation": [">=", self.operation_started_at],
+				"job_type": ["in", ["Update Site Configuration", "Update Site Status"]],
+				"status": ["in", ["Undelivered", "Pending", "Running"]],
+			},
+		)
 
 	def observe_operation(self, site, expired):
 		if self.operation_started_at:
@@ -114,10 +169,11 @@ class CustomerService(Document):
 				filters={
 					"site": self.site,
 					"creation": [">=", self.operation_started_at],
+					"job_type": ["in", ["Update Site Configuration", "Update Site Status"]],
 				},
 				fields=["status"],
 			)
-			if any(job.status in ("Failure", "Delivery Failure") for job in jobs):
+			if any(job.status in ("Failure", "Delivery Failure", "Cancelled") for job in jobs):
 				self.operation_error = "A site access job failed. Staff must inspect and retry."
 				return
 			if any(job.status in ("Undelivered", "Pending", "Running") for job in jobs):
@@ -164,15 +220,16 @@ def synchronize_service(name):
 
 def retry_service_operation(name):
 	service = frappe.get_doc("ESAFE Service", name).lock()
-	if (
+	if not service.ready_at or service.status == "Archived":
+		frappe.throw("Resolve provisioning issues before retrying access")
+	if service.has_pending_access_jobs():
+		frappe.throw("An access operation is still running; wait for its result before retrying")
+	pause = bool(
 		service.staff_hold
-		or not service.ready_at
-		or service.status == "Archived"
-		or service.environment != "Live"
 		or not frappe.db.get_value("Team", service.team, "enabled")
-	):
-		frappe.throw("Resolve staff holds and provisioning issues before retrying access")
-	service.change_site_access(frappe.get_doc("Site", service.site), pause=service.expiry() <= now_datetime())
+		or (service.environment == "Live" and (not service.expiry() or service.expiry() <= now_datetime()))
+	)
+	service.change_site_access(frappe.get_doc("Site", service.site), pause=pause)
 	service.save_state()
 
 

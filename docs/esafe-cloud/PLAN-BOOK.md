@@ -13,6 +13,13 @@ as tested or deployed without the corresponding evidence.
 
 ## Server baseline
 
+**Current state:** the Hetzner deployment session has replaced the original
+installation. The active control-plane path is `/home/frappe/esafe-cloud-bench`
+and the dedicated Press test site is `test_esafe_cloud`. See
+[PRODUCTION-STATUS.md](PRODUCTION-STATUS.md) for deployed versions, hosting benches,
+catalog pricing and operator configuration. Read-only checks confirmed the new
+path and running services. The observations below describe the earlier baseline.
+
 Read-only inspection on 2026-12-29 confirmed the existing Hetzner Press checkout
 at `/home/frappe/press-bench/apps/press` runs `master` at `20f3be8`. It has
 uncommitted changes in `press/api/analytics.py` and `press/overrides.py`. Preserve
@@ -71,7 +78,9 @@ deployment or a production-readiness claim.
 | EC-018 | AI troubleshooting | Existing provider, tools and consent flow reviewed | Provider selection, encrypted credentials, prompts and permission checks |
 | EC-019 | Business OS/POS delivery | Existing ERPNext/POS sources observed | Review repositories, configure GitHub and validate app installs |
 
-All written features above are **unreleased and awaiting runtime validation**.
+The earlier foundation is installed as recorded in PRODUCTION-STATUS.md.
+Current follow-up changes remain **undeployed and awaiting runtime validation**;
+passing earlier tests does not validate later source changes.
 
 ## Known risks and open validation
 
@@ -100,6 +109,38 @@ All written features above are **unreleased and awaiting runtime validation**.
 | EC-B006 | Empty metrics and missing Grafana password | No Monitor Server exists in live records; configuration report exposes missing setup | Infrastructure provisioning pending |
 | EC-B007 | Generic new-site wizard has no versions despite active bench | Plan-restricted release group excluded from public query; explicit group query succeeds | Validate ESAFE catalog route and plan entitlements |
 | EC-B008 | Add User to Proxy job failed | Recorded job p25at9d04e for investigation | Diagnose redacted step output before retry |
+| EC-B009 | Portal accepted 3–40 character site names but Press accepts 5–32 | Align server validation and HTML limits | Regression written; execution pending |
+| EC-B010 | Fresh app install omitted ESAFE custom fields until migration | Register custom-field installation after the standard Press install | Runtime install/migration validation pending |
+| EC-B011 | Direct service staff hold did not pause infrastructure | Reconcile held services through native suspension, keep holds through payment and audit explicit release | Regression written; execution pending |
+| EC-B012 | Legacy customer role on a System User could bypass the client request boundary | Require System User identity plus explicit System Manager or Press Billing Manager authority | Regression written; execution pending |
+
+## Current implementation follow-up
+
+- EC-014: customer setup progress, elapsed time, delayed/failed states and safe
+  polling are written. Repeated identical creation requests return the existing
+  service under the team lock. Different billing options cannot silently replace it.
+- EC-017: staff can inspect server/bench/site relationships and recent backup
+  metadata, and initiate a bounded Agent connectivity probe. Raw credentials,
+  backup URLs and command output are excluded.
+- EC-003: staff sidebar branding now follows ESAFE mode. Legacy Stripe/payment
+  banners and their automatic billing requests are suppressed in ESAFE mode.
+- Staff hold/release actions require a reason. Payment never clears a staff hold;
+  a disabled account cannot have its hold released. Access-job observation is
+  limited to relevant configuration/proxy jobs and treats cancellation as failure.
+- Catalog publication now validates that its root domain is enabled; sandbox
+  creation validates the prepared target's apps, plan and domain too.
+- Access operations wait for pending configuration/proxy jobs before changing
+  direction; retries preserve holds and refuse jobs still in flight.
+- Python lint/format, JavaScript checks and the dashboard build passed for the
+  recorded changes. New integration tests are written but not executed in this
+  session; the test-site question remains pending.
+
+Read-only configuration checks on the replacement control plane confirmed that
+metrics/log backends, the AI model/endpoint/key, outgoing email, terms/privacy URLs
+and LKR/USD bank instructions are absent; card checkout is disabled. The provider
+field currently says OpenAI. The staff readiness report now exposes these actual
+configuration gaps without returning secrets. Configure operator-owned values and
+validate them before opening signup or payments; do not invent policy or bank data.
 
 ## ESAFE ERP sandbox decision
 

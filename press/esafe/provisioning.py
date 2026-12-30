@@ -9,6 +9,9 @@ from press.esafe.context import operation_flag
 def create_service(app, site_name, currency, interval):
 	team = customer_team()
 	frappe.db.get_value("Team", team.name, "name", for_update=True)
+	existing = existing_request(team.name, app, site_name, currency, interval)
+	if existing:
+		return existing
 	product = frappe.get_doc("ESAFE App", app)
 	if not product.published:
 		frappe.throw("This app is not published")
@@ -32,12 +35,34 @@ def create_service(app, site_name, currency, interval):
 	return {"name": service.name, "site": site.name, "status": "Creating"}
 
 
+def existing_request(team, app, site_name, currency, interval):
+	if not isinstance(site_name, str):
+		frappe.throw("Enter a site address")
+	service = frappe.db.get_value(
+		"ESAFE Service",
+		{"team": team, "app": app, "requested_name": site_name, "environment": "Live"},
+		["name", "site", "status", "currency", "interval"],
+		as_dict=True,
+	)
+	if not service:
+		return None
+	if service.status == "Archived":
+		frappe.throw("This address belongs to a retained site. Contact ESAFE support.")
+	if (service.currency, service.interval) != (currency, interval):
+		frappe.throw("This site already has a request with a different billing option")
+	return {"name": service.name, "site": service.site, "status": service.status}
+
+
 def validate_request(team, site_name):
-	if not isinstance(site_name, str) or not re.fullmatch(r"[a-z][a-z0-9-]{1,38}[a-z0-9]", site_name):
-		frappe.throw("Use 3 to 40 lowercase letters, numbers or hyphens; start with a letter")
+	validate_requested_name(site_name)
 	maximum = frappe.get_cached_doc("ESAFE Cloud Settings").max_sites_per_team
 	if frappe.db.count("ESAFE Service", {"team": team}) >= maximum:
 		frappe.throw("Your account has reached its site limit. Contact ESAFE support.")
+
+
+def validate_requested_name(site_name):
+	if not isinstance(site_name, str) or not re.fullmatch(r"[a-z][a-z0-9-]{3,30}[a-z0-9]", site_name):
+		frappe.throw("Use 5 to 32 lowercase letters, numbers or hyphens; start with a letter")
 
 
 def create_frappe_site(service, product):

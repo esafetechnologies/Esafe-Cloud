@@ -23,6 +23,7 @@ def is_staff():
 	return frappe.session.user == "Administrator" or (
 		frappe.session.user != "Guest"
 		and frappe.get_cached_value("User", frappe.session.user, "user_type") == "System User"
+		and bool(STAFF_ROLES.intersection(frappe.get_roles()))
 	)
 
 
@@ -32,7 +33,7 @@ def require_staff():
 
 
 def can_manage():
-	return is_staff() and bool(STAFF_ROLES.intersection(frappe.get_roles()))
+	return is_staff()
 
 
 def require_admin():

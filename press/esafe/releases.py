@@ -118,6 +118,7 @@ def create_sandbox(track_name, site_name):
 		}
 	).insert(ignore_permissions=True)
 	product.bench = track.bench
+	product.validate_target()
 	site = create_frappe_site(service, product)
 	service.site = site.name
 	service.save_state()
