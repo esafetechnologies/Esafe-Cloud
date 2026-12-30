@@ -47,7 +47,7 @@ def complete_signup(key, first_name, last_name, password, country):
 @frappe.whitelist(allow_guest=True)
 def catalog():
 	require_enabled()
-	products = frappe.get_all("ESAFE App", filters={"published": 1}, fields=["name", "title", "description"])
+	products = frappe.get_all("ESAFE App", filters={"published": 1}, fields=["name", "title", "description", "domain"])
 	for product in products:
 		product.prices = frappe.get_all(
 			"ESAFE App Price", filters={"parent": product.name}, fields=["currency", "interval", "amount"]

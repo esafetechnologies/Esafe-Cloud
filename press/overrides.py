@@ -2,11 +2,12 @@
 # For license information, please see license.txt
 
 
+import inspect
 import os
 from functools import partial
 
 import frappe
-from frappe.core.doctype.scheduled_job_type.scheduled_job_type import ScheduledJobType
+from frappe.core.doctype.scheduled_job_type.scheduled_job_type import ScheduledJobType, run_scheduled_job
 from frappe.core.doctype.user.user import User
 from frappe.handler import is_whitelisted
 from frappe.integrations import oauth2_logins
@@ -207,6 +208,12 @@ def get_permission_query_conditions_for_doctype(doctype):
 PRIORITY_SCHEDULED_JOBS = ("press.press.doctype.agent_job.agent_job.poll_pending_jobs",)
 
 
+def scheduled_job_arguments(name):
+	if "scheduled_job_type" in inspect.signature(run_scheduled_job).parameters:
+		return {"scheduled_job_type": name}
+	return {}
+
+
 class PressScheduledJobType(ScheduledJobType):
 	def enqueue(self, force=False) -> bool:
 		"""ScheduledJobType.enqueue of Frappe 16, with `at_front` for priority jobs. Keep the two in step."""
@@ -224,7 +231,7 @@ class PressScheduledJobType(ScheduledJobType):
 			queue=self.get_queue_name(),
 			job_type=self.method,
 			job_id=self.rq_job_id,
-			scheduled_job_type=self.name,
+			**scheduled_job_arguments(self.name),
 			at_front=True,
 		)
 		return True

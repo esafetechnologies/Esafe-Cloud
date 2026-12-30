@@ -184,3 +184,21 @@ class TestClientEndpointBoundary(FrappeTestCase):
 		finally:
 			frappe.local.request = previous
 			frappe.local.form_dict = form
+
+class TestSchedulerCompatibility(FrappeTestCase):
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def test_priority_job_uses_only_arguments_supported_by_framework(self):
+		from press.overrides import scheduled_job_arguments
+
+		def version_15(job_type):
+			pass
+
+		def version_16(job_type, scheduled_job_type=None):
+			pass
+
+		with patch("press.overrides.run_scheduled_job", version_15):
+			self.assertEqual(scheduled_job_arguments("poll-job"), {})
+		with patch("press.overrides.run_scheduled_job", version_16):
+			self.assertEqual(scheduled_job_arguments("poll-job"), {"scheduled_job_type": "poll-job"})

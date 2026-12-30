@@ -52,12 +52,19 @@ async function loadCatalog() {
 		card.append(element('h3', product.title), element('p', product.description));
 		card.append(button('Start free trial', () => {
 			selectedProduct = product;
+			document.getElementById('create-form').reset();
+			updateSiteAddress();
 			document.getElementById('selected-app').textContent = product.title;
 			updatePrice();
 			document.getElementById('create-dialog').showModal();
 		}, ''));
 		catalog.append(card);
 	}
+}
+
+function updateSiteAddress() {
+	const name = document.querySelector('#create-form [name="site_name"]');
+	document.getElementById('site-address').textContent = (name.value || 'business-name') + '.' + selectedProduct.domain;
 }
 
 function updatePrice() {
@@ -137,6 +144,7 @@ async function start() {
 	});
 	const createForm = document.getElementById('create-form');
 	createForm.addEventListener('change', updatePrice);
+	createForm.elements.site_name.addEventListener('input', updateSiteAddress);
 	bindForm('create-form', async form => {
 		await request('create_site', { app: selectedProduct.name, ...Object.fromEntries(new FormData(form)) }, true);
 		document.getElementById('create-dialog').close();
