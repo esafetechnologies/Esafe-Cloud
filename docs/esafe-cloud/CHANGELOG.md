@@ -4,6 +4,10 @@
 
 ### Added
 
+- Three configurable ESAFE hosting package slots and optional plan-picker
+  restriction; existing plans/subscriptions are preserved. Package specifications
+  and live configuration remain pending.
+
 - Customer setup-progress dialog with bounded polling, stage/job states and
   delayed-setup messaging; duplicate create requests reuse the existing service.
 - Staff server/bench/site maintenance details, recent backup metadata and a

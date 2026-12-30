@@ -6,6 +6,44 @@
 	"autoname": "hash",
 	"fields": [
 		{
+			"fieldname": "site_packages_section",
+			"fieldtype": "Section Break",
+			"label": "ESAFE Site Packages"
+		},
+		{
+			"fieldname": "restrict_site_packages",
+			"fieldtype": "Check",
+			"label": "Show only three ESAFE site packages",
+			"default": "0",
+			"description": "Restrict hosting plan pickers to the three selected Site Plans. Existing sites retain their current plans. App subscription prices remain configured in the ESAFE app catalog."
+		},
+		{
+			"fieldname": "site_package_one",
+			"fieldtype": "Link",
+			"options": "Site Plan",
+			"label": "Package 1",
+			"mandatory_depends_on": "eval:doc.restrict_site_packages"
+		},
+		{
+			"fieldname": "site_package_two",
+			"fieldtype": "Link",
+			"options": "Site Plan",
+			"label": "Package 2",
+			"mandatory_depends_on": "eval:doc.restrict_site_packages"
+		},
+		{
+			"fieldname": "site_package_three",
+			"fieldtype": "Link",
+			"options": "Site Plan",
+			"label": "Package 3",
+			"mandatory_depends_on": "eval:doc.restrict_site_packages"
+		},
+		{
+			"fieldname": "general_settings_section",
+			"fieldtype": "Section Break",
+			"label": "Cloud Configuration"
+		},
+		{
 			"fieldname": "company_name",
 			"fieldtype": "Data",
 			"label": "Company Name",
@@ -90,6 +128,12 @@
 		}
 	],
 	"field_order": [
+		"site_packages_section",
+		"restrict_site_packages",
+		"site_package_one",
+		"site_package_two",
+		"site_package_three",
+		"general_settings_section",
 		"company_name",
 		"support_email",
 		"max_sites_per_team",

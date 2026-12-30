@@ -38,7 +38,12 @@ class Plan(Document):
 		plans = frappe.get_all(
 			doctype, filters=filters, fields=fields, order_by="price_usd asc", or_filters=or_filters
 		)
-		return filter_by_roles(plans)
+		plans = filter_by_roles(plans)
+		if doctype == "Site Plan":
+			from press.esafe.packages import filter_site_packages
+
+			return filter_site_packages(plans)
+		return plans
 
 
 def filter_by_roles(plans):
