@@ -13,12 +13,14 @@ def countries():
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def signup(email, agreed_to_terms=False):
 	from press.api.account import signup as create_account_request
+	from press.esafe.context import operation_flag
 
 	require_enabled()
 	settings = frappe.get_cached_doc("ESAFE Cloud Settings")
 	if not settings.terms_url or not settings.privacy_url:
 		frappe.throw("Account registration is not open yet")
-	return create_account_request(email=email, agreed_to_terms=bool(frappe.utils.cint(agreed_to_terms)))
+	with operation_flag("esafe_signup"):
+		return create_account_request(email=email, agreed_to_terms=bool(frappe.utils.cint(agreed_to_terms)))
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -35,12 +37,14 @@ def verify_signup(account_request, otp):
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def complete_signup(key, first_name, last_name, password, country):
 	from press.api.account import get_account_request_from_key, setup_account
+	from press.esafe.context import operation_flag
 
 	require_enabled()
 	request = get_account_request_from_key(key)
 	if not request or request.product_trial or request.invited_by:
 		frappe.throw("Invalid signup request")
-	setup_account(key, first_name=first_name, last_name=last_name, password=password, country=country)
+	with operation_flag("esafe_signup"):
+		setup_account(key, first_name=first_name, last_name=last_name, password=password, country=country)
 	return {"redirect_url": "/cloud"}
 
 
@@ -82,6 +86,7 @@ def account():
 				"paid_until",
 				"extended_until",
 				"operation_error",
+				"environment",
 			],
 			order_by="creation desc",
 		),

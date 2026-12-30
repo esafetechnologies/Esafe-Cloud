@@ -29,8 +29,13 @@ class SignupConsent(Document):
 
 def record_signup_consent(email: str, account_request: str) -> SignupConsent:
 	"""Record that the person who sent this request agreed to the Terms & Policies."""
+	policy = {}
+	if frappe.flags.get("esafe_signup"):
+		settings = frappe.get_cached_doc("ESAFE Cloud Settings")
+		policy = {"esafe_terms_url": settings.terms_url, "esafe_privacy_url": settings.privacy_url}
 	return SignupConsent(
 		{
+			**policy,
 			"doctype": "Signup Consent",
 			"email": email,
 			"account_request": account_request,

@@ -8,6 +8,8 @@ from press.esafe.periods import money_minor, paid_period
 class SiteInvoice(Document):
 	def validate(self):
 		service = frappe.get_doc("ESAFE Service", self.service)
+		if service.environment != "Live":
+			frappe.throw("Internal sandbox sites must not receive customer invoices")
 		if (self.team, self.site, self.currency, self.interval) != (
 			service.team,
 			service.site,
@@ -86,6 +88,8 @@ class SiteInvoice(Document):
 
 
 def ensure_invoice(service):
+	if service.environment != "Live":
+		return
 	expiry = service.expiry()
 	settings = frappe.get_cached_doc("ESAFE Cloud Settings")
 	if not expiry or expiry > add_days(now_datetime(), settings.invoice_notice_days or 7):

@@ -5,9 +5,11 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, now_datetime
 
-from press.esafe.access import before_request, owned_document
+from press.esafe.access import before_request, can_manage, owned_document
 from press.esafe.dodo import validate_product
+from press.esafe.operations import ai_check, monitor_check
 from press.esafe.periods import money_minor, paid_period, trial_expiry
+from press.esafe.releases import manifest_fingerprint
 from press.press.doctype.site.test_site import create_test_site
 from press.press.doctype.team.test_team import create_test_team
 
@@ -20,6 +22,16 @@ class TestBillingPeriods(FrappeTestCase):
 		confirmed = datetime(2026, 1, 1, 12)
 		expiry = datetime(2026, 1, 7, 12)
 		self.assertEqual(paid_period(confirmed, expiry, "Monthly"), (expiry, datetime(2026, 2, 7, 12)))
+
+	def test_missing_monitor_configuration_is_reported_instead_of_zero_usage(self):
+		result = monitor_check(frappe._dict(monitor_server=None))
+		self.assertEqual(result["status"], "Missing")
+		self.assertIn("Empty charts do not establish zero usage", result["detail"])
+
+	def test_missing_ai_model_configuration_does_not_claim_ai_is_connected(self):
+		result = ai_check(frappe._dict())
+		self.assertEqual(result["status"], "Missing")
+		self.assertIn("Configure provider", result["detail"])
 
 	def test_late_payment_starts_fresh_period_without_charging_unpaid_gap(self):
 		confirmed = datetime(2026, 2, 10, 12)
@@ -44,6 +56,13 @@ class TestBillingPeriods(FrappeTestCase):
 	def test_recurring_products_cannot_enable_automatic_card_debits(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "one-time Dodo product"):
 			validate_product(frappe._dict(type="recurring_price"), frappe._dict(currency="USD", amount=10))
+
+	def test_beta_and_live_can_share_commits_without_sharing_release_record_ids(self):
+		beta = [{"app": "erpnext", "hash": "a" * 40, "release": "beta-release"}]
+		live = [{"app": "erpnext", "hash": "a" * 40, "release": "live-release"}]
+		self.assertEqual(manifest_fingerprint(beta), manifest_fingerprint(live))
+		live[0]["hash"] = "b" * 40
+		self.assertNotEqual(manifest_fingerprint(beta), manifest_fingerprint(live))
 
 
 @patch("press.press.doctype.site.site._change_dns_record", new=Mock())
@@ -132,6 +151,12 @@ class TestSiteBillingIsolation(FrappeTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "Issued invoices"):
 			invoice.save()
 
+	def test_internal_beta_site_cannot_receive_a_customer_invoice(self):
+		self.first.environment = "Beta"
+		self.first.save_state()
+		with self.assertRaisesRegex(frappe.ValidationError, "sandbox sites must not receive"):
+			self.invoice(self.first)
+
 	def test_customer_cannot_read_another_accounts_service(self):
 		other = create_test_team(country="Sri Lanka")
 		with (
@@ -165,6 +190,11 @@ class TestSiteBillingIsolation(FrappeTestCase):
 class TestClientEndpointBoundary(FrappeTestCase):
 	def tearDown(self):
 		frappe.db.rollback()
+
+	@patch("press.esafe.access.is_staff", return_value=False)
+	@patch("frappe.get_roles", return_value=["Press Admin", "Press User"])
+	def test_legacy_customer_admin_role_does_not_grant_esafe_staff_permissions(self, *_):
+		self.assertFalse(can_manage())
 
 	@patch("press.esafe.access.enabled", return_value=True)
 	@patch("press.esafe.access.is_staff", return_value=False)

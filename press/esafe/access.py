@@ -2,7 +2,7 @@ import re
 
 import frappe
 
-STAFF_ROLES = {"System Manager", "Press Admin", "Press Billing Manager"}
+STAFF_ROLES = {"System Manager", "Press Billing Manager"}
 AUTH_METHODS = {
 	"login",
 	"logout",
@@ -11,6 +11,7 @@ AUTH_METHODS = {
 	"frappe.core.doctype.user.user.update_password",
 	"frappe.core.doctype.user.user.test_password_strength",
 	"frappe.www.login.login_via_key",
+	"press.api.github.hook",
 }
 
 
@@ -31,7 +32,7 @@ def require_staff():
 
 
 def can_manage():
-	return frappe.session.user == "Administrator" or bool(STAFF_ROLES.intersection(frappe.get_roles()))
+	return is_staff() and bool(STAFF_ROLES.intersection(frappe.get_roles()))
 
 
 def require_admin():
@@ -68,11 +69,17 @@ def before_request():
 	request = getattr(frappe.local, "request", None)
 	if not request:
 		return
-	method = frappe.form_dict.get("cmd")
-	if not method:
-		match = re.fullmatch(r"/api/(?:v[12]/)?method/([^/]+)/?", request.path)
-		method = match.group(1) if match else None
-	if method and (method in AUTH_METHODS or method.startswith("press.api.esafe.")):
+	match = re.fullmatch(r"/api/(?:v[12]/)?method/([^/]+)/?", request.path)
+	if request.path.startswith("/api/") and not match:
+		frappe.throw("Use the ESAFE CLOUD client portal for this action", frappe.PermissionError)
+	path_method = match.group(1) if match else None
+	method = frappe.form_dict.get("cmd") or path_method
+	if method and (not isinstance(method, str) or (path_method and method != path_method)):
+		frappe.throw("Conflicting request method", frappe.PermissionError)
+	if method and (
+		method in AUTH_METHODS
+		or method.startswith(("press.api.esafe.", "frappe.integrations.oauth2_logins."))
+	):
 		return
 	if request.path.startswith("/api/") or method:
 		frappe.throw("Use the ESAFE CLOUD client portal for this action", frappe.PermissionError)

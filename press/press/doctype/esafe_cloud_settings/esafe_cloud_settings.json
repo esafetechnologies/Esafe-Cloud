@@ -80,6 +80,13 @@
 			"fieldname": "dodo_webhook_secret",
 			"fieldtype": "Password",
 			"label": "Dodo Webhook Secret"
+		},
+		{
+			"fieldname": "sandbox_team",
+			"label": "Internal Sandbox Team",
+			"fieldtype": "Link",
+			"options": "Team",
+			"description": "An internal team owned by a System User. Sandbox sites must not belong to customer accounts."
 		}
 	],
 	"field_order": [
@@ -95,7 +102,8 @@
 		"dodo_environment",
 		"live_payments_approved",
 		"dodo_api_key",
-		"dodo_webhook_secret"
+		"dodo_webhook_secret",
+		"sandbox_team"
 	],
 	"permissions": [
 		{

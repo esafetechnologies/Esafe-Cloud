@@ -192,6 +192,11 @@ class AccountRequest(Document):
 		self.send_verification_email(self.signup_otp.generate())
 
 	def send_verification_email(self, otp: str):  # noqa: C901
+		if frappe.flags.get("esafe_signup"):
+			from press.esafe.mail import send_verification_email
+
+			send_verification_email(self, otp)
+			return
 		url = self.get_verification_url()
 
 		if frappe.conf.developer_mode and frappe.local.dev_server:

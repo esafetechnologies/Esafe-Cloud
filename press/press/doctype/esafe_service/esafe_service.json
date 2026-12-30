@@ -59,7 +59,7 @@
 			"fieldname": "status",
 			"fieldtype": "Select",
 			"label": "Status",
-			"options": "Creating\nFailed\nTrial\nActive\nPausing\nPaused\nResuming\nStaff Hold\nArchived",
+			"options": "Creating\nFailed\nTrial\nActive\nPausing\nPaused\nResuming\nStaff Hold\nArchived\nSandbox\nMaintenance",
 			"default": "Creating",
 			"read_only": 1,
 			"in_list_view": 1
@@ -110,6 +110,21 @@
 			"fieldtype": "Small Text",
 			"label": "Operation Error",
 			"read_only": 1
+		},
+		{
+			"fieldname": "environment",
+			"label": "Environment",
+			"fieldtype": "Select",
+			"options": "Live\nBeta\nDevelopment",
+			"default": "Live",
+			"read_only": 1
+		},
+		{
+			"fieldname": "release_track",
+			"label": "Release Track",
+			"fieldtype": "Link",
+			"options": "ESAFE Release Track",
+			"read_only": 1
 		}
 	],
 	"field_order": [
@@ -127,7 +142,9 @@
 		"staff_hold",
 		"paused_by_billing",
 		"operation_started_at",
-		"operation_error"
+		"operation_error",
+		"environment",
+		"release_track"
 	],
 	"permissions": [
 		{
@@ -141,11 +158,6 @@
 		},
 		{
 			"role": "Press Billing Manager",
-			"read": 1,
-			"report": 1
-		},
-		{
-			"role": "Press Admin",
 			"read": 1,
 			"report": 1
 		}

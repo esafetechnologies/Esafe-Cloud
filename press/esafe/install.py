@@ -5,6 +5,28 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 def after_migrate():
 	create_custom_fields(
 		{
+			"Team": [
+				{
+					"fieldname": "esafe_customer",
+					"label": "ESAFE Customer",
+					"fieldtype": "Check",
+					"read_only": 1,
+				}
+			],
+			"Signup Consent": [
+				{
+					"fieldname": "esafe_terms_url",
+					"label": "ESAFE Terms URL",
+					"fieldtype": "Data",
+					"read_only": 1,
+				},
+				{
+					"fieldname": "esafe_privacy_url",
+					"label": "ESAFE Privacy URL",
+					"fieldtype": "Data",
+					"read_only": 1,
+				},
+			],
 			"Site": [
 				{
 					"fieldname": "esafe_service",

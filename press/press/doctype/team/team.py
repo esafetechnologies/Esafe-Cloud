@@ -514,7 +514,10 @@ class Team(Document):
 			frappe.throw("You have already an account with same email. Please login using the same email.")
 
 		team.team_title = "Parent Team"
-		team.apply_limits = 1
+		if frappe.flags.get("esafe_signup"):
+			team.esafe_customer = 1
+			team.team_title = f"{first_name}'s account"
+		team.apply_limits = int(not team.get("esafe_customer"))
 		team.spending_limit = 100  # default spending limit for new teams, can be updated later by team admin
 		team.tier = "Beginner"
 		team.insert(ignore_permissions=True, ignore_links=True)
@@ -532,7 +535,7 @@ class Team(Document):
 		if account_request.referrer_id:
 			team.create_referral_bonus(account_request.referrer_id)
 
-		if not team.via_erpnext and not account_request.invited_by_parent_team:
+		if not team.get("esafe_customer") and not team.via_erpnext and not account_request.invited_by_parent_team:
 			team.create_upcoming_invoice()
 
 		account_request.stitch_pulse_identity(team.name)
@@ -874,6 +877,8 @@ class Team(Document):
 		)
 
 	def create_stripe_customer(self):
+		if self.get("esafe_customer"):
+			return
 		if not self.stripe_customer_id:
 			stripe = get_stripe()
 			customer = stripe.Customer.create(email=self.user, name=get_fullname(self.user))

@@ -20,6 +20,8 @@ class CustomerService(Document):
 				"trial_ends_at",
 				"paid_until",
 				"extended_until",
+				"environment",
+				"release_track",
 			):
 				if previous.get(field) != self.get(field):
 					frappe.throw("Use the ESAFE service actions to change billing or access")
@@ -62,7 +64,8 @@ class CustomerService(Document):
 			return
 		if site.status == "Active" and not self.ready_at:
 			self.ready_at = now_datetime()
-			self.trial_ends_at = trial_expiry(self.ready_at)
+			if self.environment == "Live":
+				self.trial_ends_at = trial_expiry(self.ready_at)
 			self.save_state()
 		if not self.ready_at:
 			self.status = "Failed" if site.status == "Broken" else "Creating"
@@ -76,6 +79,10 @@ class CustomerService(Document):
 	def reconcile_access(self, site):
 		if self.staff_hold:
 			self.status = "Staff Hold"
+			self.save_state()
+			return
+		if self.environment in ("Development", "Beta"):
+			self.status = "Sandbox" if site.status == "Active" else "Maintenance"
 			self.save_state()
 			return
 		expired = not self.expiry() or self.expiry() <= now_datetime()
@@ -124,6 +131,8 @@ class CustomerService(Document):
 
 		require_staff()
 		self.lock()
+		if self.environment != "Live":
+			frappe.throw("Sandbox sites do not have customer trial or renewal periods")
 		if not self.ready_at or self.status == "Archived":
 			frappe.throw("Only a ready, retained site can receive an extension")
 		if not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= 365 or not reason:
@@ -155,7 +164,13 @@ def synchronize_service(name):
 
 def retry_service_operation(name):
 	service = frappe.get_doc("ESAFE Service", name).lock()
-	if service.staff_hold or not service.ready_at or service.status == "Archived":
+	if (
+		service.staff_hold
+		or not service.ready_at
+		or service.status == "Archived"
+		or service.environment != "Live"
+		or not frappe.db.get_value("Team", service.team, "enabled")
+	):
 		frappe.throw("Resolve staff holds and provisioning issues before retrying access")
 	service.change_site_access(frappe.get_doc("Site", service.site), pause=service.expiry() <= now_datetime())
 	service.save_state()

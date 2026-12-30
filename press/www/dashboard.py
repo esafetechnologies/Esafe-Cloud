@@ -50,6 +50,8 @@ def get_boot():
 	default_team = get_default_team_for_user(frappe.session.user)
 	deletion_date = get_deletion_date(frappe.session.user)
 	return frappe._dict(
+		socketio_port=frappe.conf.get("socketio_port") or 9000,
+		esafe_brand=(frappe.get_cached_doc("ESAFE Cloud Settings").company_name if enabled() else ""),
 		esafe_cloud_enabled=enabled(),
 		esafe_can_manage=can_manage(),
 		frappe_version=frappe.__version__,

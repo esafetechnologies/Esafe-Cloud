@@ -1,9 +1,10 @@
-const APP_NAME = 'Frappe Cloud'
-
 // Joins the parts of a page title, outermost first, and appends the app name.
 // pageTitle('Bench One', 'Config') -> 'Bench One - Config - Frappe Cloud'
 export function pageTitle(...parts) {
-	return [...parts, APP_NAME].filter(Boolean).join(' - ')
+	const appName = window.esafe_cloud_enabled
+		? window.esafe_brand || 'ESAFE CLOUD'
+		: 'Frappe Cloud'
+	return [...parts, appName].filter(Boolean).join(' - ')
 }
 
 // The title of a route, built from the meta.title of every record it matched.

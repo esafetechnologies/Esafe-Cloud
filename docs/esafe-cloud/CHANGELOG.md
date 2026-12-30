@@ -18,6 +18,10 @@
 - Regression suite for calendar boundaries, amount validation, ownership,
   staff actions, billing isolation, idempotence and retention.
 - Versioned plan book, deployment runbook and issue/release tracking rules.
+- Development/Beta/Live tracks for ESAFE ERP, clean internal sandbox provisioning,
+  no customer billing in sandboxes, version manifests and reviewed promotion.
+- Staff configuration report for missing metric/log/AI setup, recorded server
+  states and recent failed Agent jobs; expanded operations and app-delivery plan.
 
 ### Changed
 
@@ -27,15 +31,32 @@
   resumption paths exclude managed services where they would mix site billing.
 - Managed billing-paused sites are excluded from scheduled archival. Explicit
   administrator deletion is required, including for background deletion paths.
+- ESAFE signup sends branded verification mail and records its policy URLs,
+  without creating Stripe customers or legacy team invoices.
+- Consolidated work on `develop`; removed the temporary feature branch locally
+  and remotely while preserving its commits.
+
+### Build fixes
+
+- Removed a fixed deployment-history cutoff and fall back to build history when
+  the pipeline list is empty. Runtime browser validation remains pending.
+
+- Corrected Frappe UI's filesystem-root search on Windows through the existing
+  dependency patch, resolving an infinite configuration loop.
+- Replaced the dashboard's build-time import of private bench JSON with a
+  dedicated socket-port boot value.
 
 ### Validation
 
 - Ruff static analysis and formatting applied to new Python modules.
-- JavaScript syntax checks passed for the initial client modules; final checks
-  must be rerun after subsequent changes.
+- JavaScript syntax checks and Biome checks passed for the client modules at the
+  recorded checkpoint; subsequent changes require rechecking.
 - `git diff --check` passed at the recorded checkpoint.
-- Frappe integration tests, frontend/browser validation and Dodo sandbox calls
-  have **not** been run. No server rollout has taken place.
+- The dashboard production build passed after the recorded Windows/config fixes.
+- The dashboard production build passed again with the deployment-history fix
+  (3,280 modules); Python 3.11 syntax parsing passed for 37 ESAFE-related files.
+- Frappe integration tests, browser validation and Dodo sandbox calls have **not**
+  been run. No server rollout or ERP sandbox creation has taken place.
 
 ### Dependencies and gates
 
