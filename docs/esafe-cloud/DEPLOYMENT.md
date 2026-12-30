@@ -1,44 +1,92 @@
-# ESAFE CLOUD deployment
+> Current production state and the authorized clean replacement are recorded in [PRODUCTION-STATUS.md](PRODUCTION-STATUS.md). The preservation section below describes the previous installation.
 
-Production control panel: https://cloud.esafepos.com/cloud
-Staff management: https://cloud.esafepos.com/esafe-admin
+# Validation and deployment runbook
 
-The server checks out the committed `develop` branch. Pushing code does not automatically deploy it. The control-plane bench is `/home/frappe/esafe-cloud-bench`; its dedicated framework test site is `test_esafe_cloud` with scheduling and email disabled.
+## Preserve the existing server
 
-## Hosting defaults
+The inspected Hetzner checkout runs `master`, not the local feature branch. It
+contains analytics and request-override edits from earlier work. Capture the
+revision, Git diff and configuration securely before any rollout. Do not commit
+credentials, reset the server's working tree, or overwrite those edits. Review
+the difference from the development base and integrate only a validated release.
 
-| Purpose | Release group | Bench |
-| --- | --- | --- |
-| Real Clients | `bench-0001` | `bench-0001-000006-cloud` |
-| Testing | `bench-0002` | `bench-0002-000001-cloud` |
+Keep an offsite backup of the Press database, site configuration and encryption
+key, plus customer databases/public/private files and application configuration.
+Verify a restoration into an isolated environment. Keep DNS, proxy and runtime
+versions in the release record. Code rollback does not reverse database changes.
 
-Both hosting benches contain Frappe 16.68.0, ERPNext 16.64.1 and ESAFE POS 8.0.48. They run separate containers and databases on the same physical server; they share CPU, memory and disk capacity.
+## Test environment
 
-The ESAFE ERPNext 16 catalog product assigns customer sites to Real Clients automatically. Clients provide a business-name slug for every new site; its address is `<business-name>.cloud.esafepos.com`. The client portal has no server or bench picker. Staff retain infrastructure management permissions.
+Use a disposable test site explicitly selected by the user, in a separate bench
+or equivalent isolated environment. It must not use production Agent servers,
+payment keys, mail recipients or customer data. Read `testing-guidelines.md` and
+`docs/code/testing/index.md` before executing tests. Prepare test fixtures, then
+run the new suite and the affected upstream site/team/client permission suites.
 
-A Beta release track targets Testing, and Live targets Real Clients. The internal provisioning smoke test is `esafe-smoke.cloud.esafepos.com`; its email and scheduler are disabled. It is not a customer subscription or a human acceptance-test approval.
+```sh
+bench --site <approved-test-site> migrate
+bench --site <approved-test-site> run-tests --app press --module press.esafe.test_esafe
+```
 
-## Catalog pricing
+Test migration, signup/OTP/login/password recovery, client API access boundaries,
+two customers, two sites per customer, both currencies and periods, readiness,
+failed creation, expired trial, expiry/payment races, bank rejection/approval,
+duplicate/late gateway events, manual holds, failed Agent jobs, retry and restore.
+Use the real generic dashboard request path when testing existing dashboard
+document methods. Never run destructive tests on `cloud.esafepos.com`.
 
-| Currency | Monthly | Yearly, paid upfront |
-| --- | ---: | ---: |
-| LKR | 8,500 | 78,000 |
-| USD | 27.97 | 256.71 |
+## Install the ESAFE release
 
-The annual LKR price is equivalent to LKR 6,500 per month. Customization and AI usage are separately quoted and charged through the ESAFE team.
+Only after tests and backup/rollback checks pass:
 
-USD prices were set using 1 USD = LKR 334.229723 from https://fx-rate.org/usd/lkr on 2026-12-30, multiplied by 1.10 and rounded to two decimals. Prices are stored catalog amounts, not an automatic exchange-rate feed.
+1. Select the release branch/tag and record its exact commit. Resolve the two
+   server-local fixes before changing the active checkout.
+2. Install the declared dependencies in the bench environment.
+3. Migrate the Press control site. Stop on migration errors; do not bypass them
+   on the production control site.
+4. Build the dashboard using `build-guidelines.md` and link the static assets.
+5. Configure **ESAFE Cloud Settings** in Desk. Set company/support details,
+   published HTTPS terms/privacy links, bank instructions, site limits and invoice
+   notice days. Leave cards disabled until gateway validation is complete.
+6. Connect GitHub through the existing staff App Source/Release Group workflow.
+   Build and deploy approved app versions, then create **ESAFE App** entries with
+   active benches, internal resource plans, root domains and app dependencies.
+   Set monthly/yearly prices in LKR/USD before publishing. These plans are
+   internal capacity/backup settings; clients do not select server tiers.
+7. Set `esafe_cloud_enabled` only after validating all required client routes and
+   authentication paths in staging. Keep a staff session and recovery path.
+8. Restart/reload the appropriate processes, clear caches and verify scheduler,
+   workers, Agent connectivity, DNS/TLS, `/cloud`, `/esafe-admin` and `/dashboard`.
+9. Add the client link on ESAFEPOS.COM only when onboarding is ready.
 
-## Replacement and recovery
+## Dodo and document handling
 
-The previous `/home/frappe/press-bench`, previous tenant runtime and archived tenant files were removed after verifying backups. Their databases were dropped. Encrypted infrastructure connection settings and existing ERP application image/release metadata were reused in a fresh control-panel database; old tenant and billing records were not imported.
+Use test credentials first. Configure the webhook endpoint at
+`/api/method/press.api.esafe.dodo_webhook`, with the signing secret stored in the
+settings Password field. Use fixed-price **one-time** products matching each
+invoice price/currency. Automatic renewal products, variable pricing, discounts
+and regional adjustments are not part of the selected billing contract.
 
-Restricted backups are retained at `/root/esafe-final-backups`, including SQL dumps, files, original configuration, and compressed old runtimes. The registry and hosting agent remain necessary components of ESAFE CLOUD.
+Validate tax-inclusive prices and checkout behavior for both currencies. Keep
+the ESAFE service invoice/payment record distinct from Dodo's Merchant of Record
+transaction document; approve the document/issuer treatment before launch.
+Changing a display label does not turn Dodo into direct bank settlement.
 
-Wildcard DNS is `*.cloud.esafepos.com`, A record 5.222.171.185, DNS only. The certificate covers the dashboard and wildcard. Its renewal deploy hook updates the agent certificate and the ESAFE control-plane certificate record.
+Only enable Live after merchant acceptance, supported checkout/payout currencies
+and document handling are confirmed. Do not carry sandbox paid-through dates or
+sandbox invoices into live customer billing. Reconcile, void or archive disposable
+test records explicitly; do not automatically rewrite their payment environment.
 
-## Verification and remaining configuration
+## Production monitoring and rollback
 
-The focused ESAFE suite passes 20 tests. Public HTTPS, Administrator login, staff management, the business-name prompt, and denial of guest server API access were checked. The control plane uses Frappe 15 for compatibility with Press dependencies; the hosted ERP applications use version 16.
+Configure log/metric backends: the earlier server chat reported missing monitoring
+infrastructure. Confirm alert delivery for failed Agent jobs, failed backups,
+restore failures, queue lag, failed expiry enforcement, payment reviews and disk
+pressure. Record recovery-time and recovery-point targets before live onboarding.
 
-Public registration requires the operator's approved terms/privacy URLs and an outbound email account. Card checkout requires merchant credentials and approval; bank transfer instructions and support contact details also remain operator configuration. These values are not invented or populated with live payment credentials during deployment.
+Verify post-deployment customer and staff access, background jobs, one test site
+creation, billing reconciliation and restoration. If release validation fails,
+stop onboarding. Preserve incident evidence, revert the code/configuration using
+the prepared rollback and restore data only under the reviewed recovery plan.
+Turning ESAFE mode off alone is not a rollback for existing ESAFE sites: legacy
+billing remains bypassed, and staff must continue managing those sites safely.
