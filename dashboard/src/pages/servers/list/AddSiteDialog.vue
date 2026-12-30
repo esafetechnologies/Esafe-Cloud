@@ -75,12 +75,10 @@ const filteredApps = computed(() => {
 	)
 })
 
-// A server pins the site only together with its own cluster: `set_bench_for_server()`
-// picks the group's bench on that server and rejects a cluster that isn't that
-// bench's own. So take both from the caller or neither — pairing a server with
-// the group's first cluster is what sent sites to the wrong one.
+// Pair the selected server with its own cluster. A bench deployed only on one
+// owned server can use that placement automatically.
 const placement = computed(() => {
-	const { name, cluster } = props.server ?? {}
+	const { name, cluster } = dedicatedServer.value ?? props.server ?? {}
 	if (name && cluster) return { server: name, cluster }
 	return { cluster: siteOptions.value.cluster }
 })
