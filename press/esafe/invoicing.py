@@ -81,7 +81,13 @@ class SiteInvoice(Document):
 		from press.esafe.access import require_staff
 
 		require_staff()
-		if self.status != "Transfer Pending" or not receipt_reference or not reason:
+		if (
+			self.status != "Transfer Pending"
+			or not isinstance(receipt_reference, str)
+			or not 3 <= len(receipt_reference.strip()) <= 100
+			or not isinstance(reason, str)
+			or not reason.strip()
+		):
 			frappe.throw("Select a pending transfer and enter the verified bank receipt and approval reason")
 		self.settle(f"Bank:{receipt_reference.strip()}", "Bank Transfer")
 		self.add_comment("Info", f"Receipt checked by {frappe.session.user}: {reason}")

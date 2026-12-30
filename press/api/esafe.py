@@ -51,7 +51,9 @@ def complete_signup(key, first_name, last_name, password, country):
 @frappe.whitelist(allow_guest=True)
 def catalog():
 	require_enabled()
-	products = frappe.get_all("ESAFE App", filters={"published": 1}, fields=["name", "title", "description", "domain"])
+	products = frappe.get_all(
+		"ESAFE App", filters={"published": 1}, fields=["name", "title", "description", "domain"]
+	)
 	for product in products:
 		product.prices = frappe.get_all(
 			"ESAFE App Price", filters={"parent": product.name}, fields=["currency", "interval", "amount"]
@@ -161,6 +163,13 @@ def bank_transfer(invoice, reference, note=None):
 		return {"status": "Paid"}
 	document.submit_transfer(reference, note)
 	return {"status": document.status}
+
+
+@frappe.whitelist()
+def provisioning_progress(service):
+	from press.esafe.progress import service_progress
+
+	return public_dates(service_progress(owned_document("ESAFE Service", service)))
 
 
 @frappe.whitelist(methods=["POST"])

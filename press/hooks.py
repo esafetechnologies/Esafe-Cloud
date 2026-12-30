@@ -88,7 +88,7 @@ jinja = {
 # ------------
 
 # before_install = "press.install.before_install"
-after_install = "press.install.after_install"
+after_install = ["press.install.after_install", "press.esafe.install.after_migrate"]
 # After fixtures, which bring the roles of Press
 after_sync = ["press.access.core_permissions.sync_core_permissions"]
 

@@ -27,6 +27,8 @@ import NavList from './NavList.vue'
 const $team = getTeam()
 const $session = session
 const router = useRouter()
+const esafeMode = Boolean(window.esafe_cloud_enabled)
+const brand = esafeMode ? window.esafe_brand || 'ESAFE CLOUD' : 'Frappe Cloud'
 
 const showTeamSwitcher = ref(false)
 const collapsed = ref(localStorage.collapsed === 'true')
@@ -98,7 +100,8 @@ const userDropdownOptions = [
 	{
 		label: 'ESAFE Management',
 		icon: LucideGlobe,
-		condition: () => Boolean(window.esafe_cloud_enabled && window.esafe_can_manage),
+		condition: () =>
+			Boolean(window.esafe_cloud_enabled && window.esafe_can_manage),
 		onClick: () => window.location.assign('/esafe-admin'),
 	},
 	{
@@ -149,7 +152,13 @@ const helpDropdownOptions = [
 		<div
 			class="flex gap-2 items-center border-y md:border-0 p-2 md:p-0 -m-2 md:m-0 h-[44px] md:h-auto"
 		>
-			<FCLogo class="size-6 md:hidden mr-auto" />
+			<span
+				v-if="esafeMode"
+				class="size-6 md:hidden mr-auto rounded bg-teal-700 text-white grid place-items-center font-bold"
+				aria-label="ESAFE CLOUD"
+				>E</span
+			>
+			<FCLogo v-else class="size-6 md:hidden mr-auto" />
 
 			<Dropdown :options="userDropdownOptions">
 				<template v-slot="{ open }">
@@ -158,7 +167,13 @@ const helpDropdownOptions = [
 						:class="[open ? 'md:bg-surface-white dark:bg-surface-gray-2 shadow-sm' : ''
               , collapsed? 'md:p-0': 'md:p-1'] "
 					>
-						<FCLogo class="size-8 hidden md:flex shrink-0 rounded" />
+						<span
+							v-if="esafeMode"
+							class="size-8 hidden md:grid shrink-0 rounded bg-teal-700 text-white place-items-center font-bold"
+							aria-label="ESAFE CLOUD"
+							>E</span
+						>
+						<FCLogo v-else class="size-8 hidden md:flex shrink-0 rounded" />
 						<LucideUser class="size-3.5 -mr-1.5 md:hidden" />
 
 						<div
@@ -166,7 +181,7 @@ const helpDropdownOptions = [
 							:class="collapsedCss"
 						>
 							<div class="text-base font-medium hidden md:flex text-ink-gray-9">
-								Frappe Cloud
+								{{ brand }}
 							</div>
 
 							<div class="text-sm text-left text-ink-gray-7 truncate">

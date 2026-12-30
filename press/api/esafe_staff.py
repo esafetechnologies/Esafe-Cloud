@@ -1,4 +1,5 @@
 import frappe
+from frappe.rate_limiter import rate_limit
 
 from press.esafe.access import require_enabled, require_staff
 
@@ -55,6 +56,15 @@ def extend_service(service, days, reason):
 
 
 @frappe.whitelist(methods=["POST"])
+def set_service_hold(service, hold, reason):
+	require_enabled()
+	require_staff()
+	if str(hold) not in ("0", "1"):
+		frappe.throw("Choose whether to apply or release the hold")
+	frappe.get_doc("ESAFE Service", service).set_staff_hold(bool(int(hold)), reason)
+
+
+@frappe.whitelist(methods=["POST"])
 def approve_transfer(invoice, receipt_reference, reason):
 	require_enabled()
 	require_staff()
@@ -82,18 +92,13 @@ def retry_access(service, reason):
 	require_enabled()
 	require_staff()
 	document = frappe.get_doc("ESAFE Service", service).lock()
-	if (
-		document.environment != "Live"
-		or not document.ready_at
-		or document.staff_hold
-		or document.status == "Archived"
-		or not frappe.db.get_value("Team", document.team, "enabled")
-	):
-		frappe.throw("Resolve provisioning or staff holds before retrying a live service")
+	if not document.ready_at or document.status == "Archived":
+		frappe.throw("Resolve provisioning before retrying a retained service")
+	if document.has_pending_access_jobs():
+		frappe.throw("An access operation is still running; wait for its result before retrying")
 	if not reason:
 		frappe.throw("Enter the reason for retrying access reconciliation")
 	document.operation_error = None
-	document.operation_started_at = None
 	document.save_state()
 	document.add_comment("Info", f"Access retry requested by {frappe.session.user}: {reason}")
 	frappe.enqueue(
@@ -127,6 +132,21 @@ def infrastructure_status():
 	from press.esafe.operations import configuration_report
 
 	return configuration_report()
+
+
+@frappe.whitelist()
+def server_detail(server):
+	from press.esafe.maintenance import server_detail as detail
+
+	return detail(server)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=20, seconds=60)
+def probe_server(server):
+	from press.esafe.maintenance import probe_server as probe
+
+	return probe(server)
 
 
 @frappe.whitelist(methods=["POST"])

@@ -121,6 +121,29 @@ class TestSiteBillingIsolation(FrappeTestCase):
 			}
 		).insert()
 
+	def test_repeated_creation_returns_existing_site_without_allocating_another_service(self):
+		from press.esafe.provisioning import create_service
+
+		before = frappe.db.count("ESAFE Service", {"team": self.team.name})
+		with patch("press.esafe.provisioning.customer_team", return_value=self.team):
+			result = create_service(self.product.name, self.first.requested_name, "USD", "Monthly")
+		self.assertEqual(result["name"], self.first.name)
+		self.assertEqual(result["site"], self.first.site)
+		self.assertEqual(frappe.db.count("ESAFE Service", {"team": self.team.name}), before)
+
+	def test_repeated_creation_cannot_change_the_existing_sites_billing_option(self):
+		from press.esafe.provisioning import existing_request
+
+		with self.assertRaisesRegex(frappe.ValidationError, "different billing option"):
+			existing_request(self.team.name, self.product.name, self.first.requested_name, "LKR", "Yearly")
+
+	def test_existing_request_lookup_does_not_disclose_another_teams_site(self):
+		from press.esafe.provisioning import existing_request
+
+		self.assertIsNone(
+			existing_request("another-team", self.product.name, self.first.requested_name, "USD", "Monthly")
+		)
+
 	@patch("press.esafe.service.enqueue_sync")
 	def test_payment_renews_only_its_site_and_duplicate_does_not_add_another_month(self, enqueue):
 		invoice = self.invoice(self.first)
@@ -150,6 +173,38 @@ class TestSiteBillingIsolation(FrappeTestCase):
 		invoice.amount = 1
 		with self.assertRaisesRegex(frappe.ValidationError, "Issued invoices"):
 			invoice.save()
+
+	@patch("press.esafe.service.enqueue_sync")
+	def test_confirmed_payment_preserves_an_explicit_staff_hold(self, *_):
+		self.first.set_staff_hold(True, "Investigating an account access issue")
+		self.invoice(self.first).settle("Dodo:held-site-payment", "Card")
+		self.assertEqual(self.first.reload().staff_hold, 1)
+		self.assertIsNotNone(self.first.paid_until)
+
+	@patch("press.esafe.service.CustomerService.change_site_access")
+	def test_payment_cannot_start_resume_while_the_previous_pause_job_is_running(self, change_access):
+		self.first.operation_started_at = now_datetime()
+		self.first.status = "Pausing"
+		self.first.save_state()
+		get_all = frappe.get_all
+
+		def jobs_only(doctype, *args, **kwargs):
+			return (
+				[frappe._dict(status="Running")]
+				if doctype == "Agent Job"
+				else get_all(doctype, *args, **kwargs)
+			)
+
+		with patch("press.esafe.service.frappe.get_all", side_effect=jobs_only):
+			self.first.reconcile_access(frappe._dict(status="Suspended"))
+		change_access.assert_not_called()
+		self.assertEqual(self.first.reload().status, "Pausing")
+
+	@patch("press.esafe.service.enqueue_sync")
+	def test_staff_cannot_release_a_hold_on_a_disabled_account(self, *_):
+		frappe.db.set_value("Team", self.team.name, "enabled", 0)
+		with self.assertRaisesRegex(frappe.ValidationError, "Enable the account"):
+			self.first.set_staff_hold(False, "Attempted release")
 
 	def test_internal_beta_site_cannot_receive_a_customer_invoice(self):
 		self.first.environment = "Beta"
@@ -215,6 +270,7 @@ class TestClientEndpointBoundary(FrappeTestCase):
 			frappe.local.request = previous
 			frappe.local.form_dict = form
 
+
 class TestSchedulerCompatibility(FrappeTestCase):
 	def tearDown(self):
 		frappe.db.rollback()
@@ -232,6 +288,8 @@ class TestSchedulerCompatibility(FrappeTestCase):
 			self.assertEqual(scheduled_job_arguments("poll-job"), {})
 		with patch("press.overrides.run_scheduled_job", version_16):
 			self.assertEqual(scheduled_job_arguments("poll-job"), {"scheduled_job_type": "poll-job"})
+
+
 class TestPortalLogin(FrappeTestCase):
 	def setUp(self):
 		from werkzeug.wrappers import Request

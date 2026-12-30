@@ -4,6 +4,11 @@
 
 ### Added
 
+- Customer setup-progress dialog with bounded polling, stage/job states and
+  delayed-setup messaging; duplicate create requests reuse the existing service.
+- Staff server/bench/site maintenance details, recent backup metadata and a
+  bounded Agent connectivity probe. Staff hold/release actions record a reason.
+
 - Opt-in ESAFE mode (`esafe_cloud_enabled` in the Press control site's config).
 - Separate client portal, signup/email verification, account editing, published
   catalog, site creation/status and per-site invoice/payment views.
@@ -24,6 +29,20 @@
   states and recent failed Agent jobs; expanded operations and app-delivery plan.
 
 ### Changed
+
+- Aligned site-address input limits with Press's 5–32 character rule.
+- ESAFE staff sidebar uses ESAFE branding; legacy billing banners and automatic
+  team-billing requests are suppressed when ESAFE mode is enabled.
+- Fresh app installation now creates ESAFE custom fields, as migration does.
+- Staff identity requires explicit ESAFE management authority in addition to
+  System User status; legacy customer roles do not bypass portal restrictions.
+- Staff holds pause access through native Agent jobs and survive confirmed
+  payments; disabled accounts cannot be released from their hold.
+- Access reconciliation waits for an in-flight pause/resume before issuing the
+  opposite operation. Retries refuse pending jobs and preserve staff/account holds.
+- Bank approval rejects blank/invalid receipt references and blank reasons.
+- Readiness checks cover policy URLs, outbound email, catalog, support, both bank
+  currencies and card mode, in addition to monitoring, logs and AI settings.
 
 - Website clients use `/cloud` when ESAFE mode is enabled. Existing staff retain
   the main dashboard and operational tools.
@@ -55,8 +74,10 @@
 - The dashboard production build passed after the recorded Windows/config fixes.
 - The dashboard production build passed again with the deployment-history fix
   (3,280 modules); Python 3.11 syntax parsing passed for 37 ESAFE-related files.
-- Frappe integration tests, browser validation and Dodo sandbox calls have **not**
-  been run. No server rollout or ERP sandbox creation has taken place.
+- Earlier foundation deployment and its test evidence are recorded separately in
+  PRODUCTION-STATUS.md by the Hetzner session. The new follow-up tests have **not**
+  been run in this session. These follow-up changes are not deployed; Dodo sandbox
+  validation and missing operator configuration remain outstanding.
 
 ### Dependencies and gates
 
