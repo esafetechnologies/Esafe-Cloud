@@ -1,0 +1,132 @@
+{
+	"doctype": "DocType",
+	"name": "ESAFE Release Track",
+	"module": "Press",
+	"engine": "InnoDB",
+	"autoname": "format:{app}-{channel}",
+	"fields": [
+		{
+			"fieldname": "app",
+			"label": "Catalog App",
+			"fieldtype": "Link",
+			"options": "ESAFE App",
+			"reqd": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "channel",
+			"label": "Channel",
+			"fieldtype": "Select",
+			"options": "Development\nBeta\nLive",
+			"reqd": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "bench",
+			"label": "Prepared Bench",
+			"fieldtype": "Link",
+			"options": "Bench",
+			"reqd": 1
+		},
+		{
+			"fieldname": "source_app",
+			"label": "Application To Test",
+			"fieldtype": "Link",
+			"options": "App",
+			"reqd": 1,
+			"description": "For the ESAFE ERP fork this is normally erpnext; select the actual app name installed on the bench."
+		},
+		{
+			"fieldname": "sandbox_isolation_confirmed",
+			"label": "Sandbox Integrations Reviewed",
+			"fieldtype": "Check",
+			"description": "Confirm a separate sandbox bench, no live credentials and test-only outbound integrations before creating a demo site."
+		},
+		{
+			"fieldname": "app_release",
+			"label": "App Release",
+			"fieldtype": "Link",
+			"options": "App Release",
+			"read_only": 1
+		},
+		{
+			"fieldname": "manifest",
+			"label": "Bench Release Manifest",
+			"fieldtype": "JSON",
+			"read_only": 1
+		},
+		{
+			"fieldname": "fingerprint",
+			"label": "Release Fingerprint",
+			"fieldtype": "Data",
+			"read_only": 1
+		},
+		{
+			"fieldname": "status",
+			"label": "Validation Status",
+			"fieldtype": "Select",
+			"options": "Unverified\nValidated\nPromoted",
+			"default": "Unverified",
+			"read_only": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "sandbox_service",
+			"label": "Sandbox Service",
+			"fieldtype": "Link",
+			"options": "ESAFE Service",
+			"read_only": 1
+		},
+		{
+			"fieldname": "validated_fingerprint",
+			"label": "Validated Fingerprint",
+			"fieldtype": "Data",
+			"read_only": 1
+		},
+		{
+			"fieldname": "verified_by",
+			"label": "Verified By",
+			"fieldtype": "Link",
+			"options": "User",
+			"read_only": 1
+		},
+		{
+			"fieldname": "verified_at",
+			"label": "Verified At",
+			"fieldtype": "Datetime",
+			"read_only": 1
+		},
+		{
+			"fieldname": "validation_notes",
+			"label": "Validation Evidence",
+			"fieldtype": "Small Text",
+			"read_only": 1
+		}
+	],
+	"field_order": [
+		"app",
+		"channel",
+		"bench",
+		"source_app",
+		"sandbox_isolation_confirmed",
+		"app_release",
+		"manifest",
+		"fingerprint",
+		"status",
+		"sandbox_service",
+		"validated_fingerprint",
+		"verified_by",
+		"verified_at",
+		"validation_notes"
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"create": 1,
+			"write": 1,
+			"report": 1
+		}
+	],
+	"track_changes": 1
+}

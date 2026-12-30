@@ -21,6 +21,7 @@ def overview(start=0):
 				"trial_ends_at",
 				"paid_until",
 				"operation_error",
+				"environment",
 			],
 			order_by="creation desc",
 			start=start,
@@ -81,6 +82,14 @@ def retry_access(service, reason):
 	require_enabled()
 	require_staff()
 	document = frappe.get_doc("ESAFE Service", service).lock()
+	if (
+		document.environment != "Live"
+		or not document.ready_at
+		or document.staff_hold
+		or document.status == "Archived"
+		or not frappe.db.get_value("Team", document.team, "enabled")
+	):
+		frappe.throw("Resolve provisioning or staff holds before retrying a live service")
 	if not reason:
 		frappe.throw("Enter the reason for retrying access reconciliation")
 	document.operation_error = None
@@ -104,3 +113,33 @@ def retry_payment(event):
 	process_event(document)
 	document.add_comment("Info", f"Payment reconciliation requested by {frappe.session.user}")
 	document.save(ignore_permissions=True)
+
+
+@frappe.whitelist(methods=["POST"])
+def create_sandbox(track, site_name):
+	from press.esafe.releases import create_sandbox as create
+
+	return create(track, site_name)
+
+
+@frappe.whitelist()
+def infrastructure_status():
+	from press.esafe.operations import configuration_report
+
+	return configuration_report()
+
+
+@frappe.whitelist(methods=["POST"])
+def validate_release(track, notes):
+	from press.esafe.access import require_admin
+
+	require_enabled()
+	require_admin()
+	frappe.get_doc("ESAFE Release Track", track).mark_validated(notes)
+
+
+@frappe.whitelist(methods=["POST"])
+def promote_release(beta_track, live_track, reason):
+	from press.esafe.releases import promote_release as promote
+
+	return promote(beta_track, live_track, reason)

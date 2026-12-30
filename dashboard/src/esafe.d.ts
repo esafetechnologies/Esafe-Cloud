@@ -1,8 +1,10 @@
-export {};
+export {}
 
 declare global {
 	interface Window {
-		esafe_cloud_enabled?: boolean;
-		esafe_can_manage?: boolean;
+		socketio_port?: number
+		esafe_cloud_enabled?: boolean
+		esafe_can_manage?: boolean
+		esafe_brand?: string
 	}
 }

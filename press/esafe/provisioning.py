@@ -23,6 +23,7 @@ def create_service(app, site_name, currency, interval):
 			"requested_name": site_name,
 			"currency": currency,
 			"interval": interval,
+			"environment": "Live",
 		}
 	).insert(ignore_permissions=True)
 	site = create_frappe_site(service, product)
@@ -53,12 +54,16 @@ def create_frappe_site(service, product):
 			"server": bench.server,
 			"group": bench.group,
 			"cluster": bench.cluster,
-			"free": 1,
+			"free": 0,
 			"subscription_plan": product.site_plan,
 			"esafe_service": service.name,
 			"apps": [{"app": row.app} for row in product.apps],
 		}
 	)
+	if service.environment in ("Development", "Beta"):
+		site._update_configuration(
+			{"mute_emails": True, "pause_scheduler": True, "allow_tests": True}, save=False
+		)
 	with operation_flag("esafe_provisioning"):
 		site.insert(ignore_permissions=True)
 	return site

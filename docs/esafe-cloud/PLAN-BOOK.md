@@ -7,7 +7,7 @@ as tested or deployed without the corresponding evidence.
 - Product plan: https://chatgpt.com/space/page_390b4f7a905c8191927048ba2e9352e4
 - Shared release tracker: https://chatgpt.com/space/page_86c346dd4644819189b9da822c5774e1
 - Research: https://chatgpt.com/space/page_dc4eaec32bc88191ad231015d0cf949d
-- Implementation branch: `feat/esafe-cloud`.
+- Working branch: `develop` (single branch requested by the user).
 - Base: upstream `frappe/press` develop, `d41d7ab81`.
 - Product version: `press.esafe.__version__ = 0.1.0-dev`.
 
@@ -20,6 +20,12 @@ and reconcile these changes during rollout; never reset or replace this checkout
 blindly. The existing control site is `cloud.esafepos.com`, with Python 3.11.18.
 No ESAFE changes have been deployed. No Frappe integration tests have been run.
 The repository requires the user to select a test site before running tests.
+
+All feature-branch work was preserved in `develop` at `d3e504278` and pushed to
+GitHub. The temporary local and remote feature branch and extra worktree were
+removed at the user's request. Future work stays on `develop`; use release tags
+and the change log for version history. This is source publication, not a server
+deployment or a production-readiness claim.
 
 ## Agreed behavior
 
@@ -57,6 +63,13 @@ The repository requires the user to select a test site before running tests.
 | EC-010 | Non-Frappe deployment | Publication intentionally blocked until runtime review | Repository review, deploy/update/isolation/restore proof |
 | EC-011 | Release reliability | This book, change log, runbook and regression suite written | Run tests; configure alerts and restore drills |
 | EC-012 | ERP connector | Deferred | Reopen after initial release |
+| EC-013 | ESAFE ERP Development/Beta/Live sandboxes | Track manifests, clean-site controls and promotion gates written | Configure repositories, benches and internal ownership; run validation |
+| EC-014 | Reliable site creation | Live public/specific-bench query difference diagnosed | Measure stages, diagnose failed proxy job and validate catalog provisioning |
+| EC-015 | Deployment history | Fixed build cutoff and empty-pipeline fallback in source | Browser and integration checks |
+| EC-016 | Metrics and log Insights | Live inspection confirms no Monitor Server | Provision monitoring/log services and validate actual data |
+| EC-017 | Server maintenance | Staff-only configuration report, recorded servers and failed jobs written | Remote probes, capacity, alerting and recovery validation |
+| EC-018 | AI troubleshooting | Existing provider, tools and consent flow reviewed | Provider selection, encrypted credentials, prompts and permission checks |
+| EC-019 | Business OS/POS delivery | Existing ERPNext/POS sources observed | Review repositories, configure GitHub and validate app installs |
 
 All written features above are **unreleased and awaiting runtime validation**.
 
@@ -74,6 +87,31 @@ All written features above are **unreleased and awaiting runtime validation**.
 | Old checkout sessions and late payment | Retain checkout-to-invoice mapping; review extra payments without adding periods |
 | Source deployment does not configure monitoring | Verify metrics/log pipeline and alert delivery before real clients |
 | Timezones | Normalize gateway timestamps; return offset-bearing dates to clients |
+
+## Issues found during implementation
+
+| ID | Problem | Change | Status |
+| --- | --- | --- | --- |
+| EC-B001 | Frappe UI searches for `/` forever on Windows | Patch filesystem-root detection using `path.dirname` | Build advanced past configuration after fix |
+| EC-B002 | Dashboard imports private bench JSON at build time | Send only the socket port in boot data | Production dashboard build passed |
+| EC-B003 | Default signup creates Stripe customer and legacy invoice | Isolate ESAFE signup, keep a customer marker and use ESAFE verification email | Written; runtime checks pending |
+| EC-B004 | Legacy `Press Admin` is a customer role, not staff authority | Require genuine staff identity and explicit billing/system roles | Written with regression coverage; execution pending |
+| EC-B005 | Deploy history hides later builds behind a fixed April 2026 cutoff and defaults to pipelines | Remove cutoff and select build history when no pipelines exist | Written; runtime validation pending |
+| EC-B006 | Empty metrics and missing Grafana password | No Monitor Server exists in live records; configuration report exposes missing setup | Infrastructure provisioning pending |
+| EC-B007 | Generic new-site wizard has no versions despite active bench | Plan-restricted release group excluded from public query; explicit group query succeeds | Validate ESAFE catalog route and plan entitlements |
+| EC-B008 | Add User to Proxy job failed | Recorded job p25at9d04e for investigation | Diagnose redacted step output before retry |
+
+## ESAFE ERP sandbox decision
+
+The expanded operational scope and live findings are recorded in
+[OPERATIONS-PLAN.md](OPERATIONS-PLAN.md), including Insights, deploy history,
+maintenance, AI troubleshooting and Business OS/POS/custom-app delivery.
+
+The user added a Development → Beta → Live validation workflow for the ERPNext-
+based ESAFE ERP app and selected clean demo data. See [ERP-SANDBOX.md](ERP-SANDBOX.md).
+No production data is copied. Sandbox release tracks and Git branches are separate
+concepts: the single-branch preference remains in place. No sandbox/server changes
+have been made yet; configuring repositories and prepared benches remains required.
 
 ## Validation record
 

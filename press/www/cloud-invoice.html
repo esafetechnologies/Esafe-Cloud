@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ invoice.name | e }} · {{ brand | e }}</title><link rel="stylesheet" href="/assets/press/esafe/cloud.css"><style>@media print{.topbar,.print-actions,footer{display:none}body{background:white}main{max-width:none}.panel{border:0;padding:0}}</style></head>
+<body><header class="topbar"><a class="brand" href="/cloud">{{ brand | e }}</a><a href="/cloud">Back to account</a></header>
+<main><section class="intro"><p class="eyebrow">{{ brand | e }}</p><h1>{{ 'Service billing record' if invoice.payment_method == 'Card' else 'Site invoice' }}</h1><p>{{ invoice.name | e }}</p></section>
+<article class="panel"><div class="section-heading"><div><h2>{{ customer_name | e }}</h2><p>{{ customer_email | e }}</p></div><span class="badge">{{ invoice.status | e }}</span></div>
+<p>Issued: {{ invoice.get_formatted('creation') | e }}<br>Payment due: {{ invoice.get_formatted('due_at') | e }}</p>
+<table><thead><tr><th>Service</th><th>Billing period</th><th>Amount</th></tr></thead><tbody><tr><td>{{ invoice.site | e }}</td><td>{{ invoice.interval | e }}</td><td>{{ invoice.currency | e }} {{ '%.2f' | format(invoice.amount) }}</td></tr></tbody></table>
+<p style="margin-top:24px"><strong>Total: {{ invoice.currency | e }} {{ '%.2f' | format(invoice.amount) }}</strong></p>
+{% if invoice.period_start %}<p>Service period: {{ invoice.get_formatted('period_start') | e }} — {{ invoice.get_formatted('period_end') | e }}</p>{% else %}<p>Early payment preserves remaining trial or paid days. After expiry, a new period starts when payment is confirmed.</p>{% endif %}
+{% if invoice.paid_at %}<p>Paid: {{ invoice.get_formatted('paid_at') | e }} · {{ invoice.payment_method | e }}</p>{% endif %}
+{% if invoice.payment_method == 'Card' %}<p>Card payments are processed by Dodo Payments as Merchant of Record. This record tracks your ESAFE service; the payment provider supplies its transaction document.</p>{% if gateway_document %}<p><a href="{{ gateway_document | e }}" target="_blank" rel="noopener">Open payment provider document</a></p>{% endif %}{% elif bank_details %}<h3>Bank transfer instructions</h3><div class="bank-details">{{ bank_details | e }}</div><p>Use the invoice number as your reference. Submit the transfer details in your account for staff verification.</p>{% endif %}
+</article><div class="print-actions actions"><button id="print-invoice">Print or save PDF</button></div><footer>{{ brand | e }} · Each site is billed separately</footer></main><script src="/assets/press/esafe/invoice.js"></script></body></html>

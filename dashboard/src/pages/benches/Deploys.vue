@@ -31,7 +31,6 @@ const deployBuilds = createListResource({
 	fields: ['name', 'status', 'creation', 'build_duration', 'owner'],
 	filters: {
 		group: props.name,
-		creation: ['<=', '2026-04-21 23:49:24'],
 		// the tab itself opens for support, so the list must too
 		skip_team_filter_for_system_user_and_support_agent: true,
 	},
@@ -47,6 +46,9 @@ const pipelines = createListResource({
 		skip_team_filter_for_system_user_and_support_agent: true,
 	},
 	orderBy: 'creation desc',
+	onSuccess(data) {
+		if (!data.length && route.query.pipeline !== 'true') mode.value = 'older'
+	},
 })
 
 const badgeThemes = {
@@ -118,12 +120,10 @@ function handleDeploy() {
 <template>
 	<div class="flex items-center gap-2 mb-3">
 		<Button @click="mode = 'newer'" v-if="mode == 'older'">
-			<template #icon>
-				<LucideChevronLeft class="size-4" />
-			</template>
+			<template #icon> <LucideChevronLeft class="size-4" /> </template>
 		</Button>
 
-		<div class="font-medium" v-if='mode == "older"'>Older Deploys</div>
+		<div class="font-medium" v-if='mode == "older"'>Build deployments</div>
 
 		<Select
 			:options="statusOptions"
@@ -149,6 +149,20 @@ function handleDeploy() {
 		</Button>
 	</div>
 
+	<p
+		v-if="deployBuilds.error || pipelines.error"
+		class="mb-3 text-ink-red-4"
+		role="alert"
+	>
+		Deployment history could not be loaded. Check your access and the request
+		error before retrying.
+	</p>
+	<p
+		v-else-if="mode === 'older' && deployBuilds.data?.length === 0"
+		class="mb-3 text-ink-gray-5"
+	>
+		No build deployments are recorded for this bench group yet.
+	</p>
 	<Scrollbar class="h-[calc(100dvh-300px)] md:h-[calc(100dvh-230px)]">
 		<div class="table w-full [&_.table-cell]:p-2">
 			<div
