@@ -10,7 +10,7 @@
 <body data-signed-in="{{ 'yes' if signed_in else 'no' }}">
 	<header class="topbar"><a href="/cloud" class="brand"><span class="brand-icon">E</span>{{ brand }}</a>
 		<nav aria-label="Account navigation">
-		{% if staff %}<a href="/dashboard">Team dashboard</a><a href="/app/esafe-app">Manage catalog</a>{% endif %}
+		{% if staff %}<a href="/esafe-admin">Team dashboard</a><a href="/app/esafe-app">Manage catalog</a>{% endif %}
 		{% if signed_in %}<button id="logout" class="link-button">Sign out</button>{% else %}<a href="/login?redirect-to=/cloud">Sign in</a>{% endif %}
 		</nav>
 	</header>

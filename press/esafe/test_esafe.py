@@ -336,3 +336,20 @@ class TestPortalLogin(FrappeTestCase):
 		with self.assertRaises(frappe.Redirect):
 			get_context(frappe._dict())
 		self.assertEqual(frappe.local.flags.redirect_location, "/esafe-admin")
+
+	def test_staff_route_loads_controller_and_rejects_guest_access(self):
+		from frappe.website.page_renderers.template_page import TemplatePage
+
+		frappe.set_user("Guest")
+		page = TemplatePage("esafe-admin")
+		page.set_pymodule()
+		self.assertEqual(page.pymodule_name, "press.www.esafe_admin")
+		with self.assertRaisesRegex(frappe.PermissionError, "staff access"):
+			page.get_html()
+
+	def test_invoice_route_loads_ownership_checking_controller(self):
+		from frappe.website.page_renderers.template_page import TemplatePage
+
+		page = TemplatePage("cloud-invoice")
+		page.set_pymodule()
+		self.assertEqual(page.pymodule_name, "press.www.cloud_invoice")
