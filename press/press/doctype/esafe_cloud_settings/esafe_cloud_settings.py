@@ -6,6 +6,9 @@ from frappe.model.document import Document
 
 class ESAFECloudSettings(Document):
 	def validate(self):
+		from press.esafe.packages import validate_packages
+
+		validate_packages(self)
 		if self.max_sites_per_team < 1:
 			frappe.throw("The maximum sites per account must be positive")
 		if self.dodo_environment == "Live" and not self.live_payments_approved:

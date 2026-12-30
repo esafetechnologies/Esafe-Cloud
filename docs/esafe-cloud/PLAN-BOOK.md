@@ -116,6 +116,10 @@ passing earlier tests does not validate later source changes.
 
 ## Current implementation follow-up
 
+- EC-020: three custom hosting package slots and opt-in plan-picker filtering
+  are written. Names/prices/resource limits are awaiting the user's input.
+  Existing sites and historical plans are preserved. See [SITE-PACKAGES.md](SITE-PACKAGES.md).
+
 - EC-014: customer setup progress, elapsed time, delayed/failed states and safe
   polling are written. Repeated identical creation requests return the existing
   service under the team lock. Different billing options cannot silently replace it.
