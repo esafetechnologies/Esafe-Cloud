@@ -1,7 +1,7 @@
 <template>
 	<Dialog
 		:options="{
-			title: 'Add Marketplace App',
+			title: 'Add App',
 			size: '6xl',
 		}"
 		v-model="showDialog"
@@ -202,7 +202,7 @@ export default {
 					});
 				},
 				auto: true,
-				cache: ['benchInstallableApps', this.group.version],
+				cache: ['benchInstallableApps', this.group.name, this.group.version],
 				initialData: [],
 			};
 		},
