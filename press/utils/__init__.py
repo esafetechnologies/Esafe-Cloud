@@ -1037,8 +1037,9 @@ def validate_subdomain(subdomain: str):
 		frappe.throw("Subdomain contains invalid characters. Use lowercase characters, numbers and hyphens")
 	if len(subdomain) > 32:
 		frappe.throw("Subdomain too long. Use 32 or less characters")
-	if len(subdomain) < 5:
-		frappe.throw("Subdomain too short. Use 5 or more characters")
+	minimum_length = 4 if frappe.conf.get("esafe_cloud_enabled") else 5
+	if len(subdomain) < minimum_length:
+		frappe.throw(f"Subdomain too short. Use {minimum_length} or more characters")
 
 
 @site_cache(ttl=120)

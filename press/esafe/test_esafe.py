@@ -242,6 +242,28 @@ class TestSiteBillingIsolation(FrappeTestCase):
 		self.assertEqual(frappe.db.get_value("Site", self.first.site, "status"), "Suspended")
 
 
+	def test_single_dedicated_bench_supplies_server_and_cluster_for_site_placement(self):
+		from press.api.site import _get_dedicated_server_info_for_release_group
+
+		server_team = self.team.name
+		frappe.db.set_value("Server", self.first_site.server, {"team": server_team, "public": 0, "status": "Active"})
+		frappe.db.set_value("Bench", self.first_site.bench, "status", "Active")
+		group = frappe.get_doc("Release Group", self.first_site.group)
+		if not any(row.server == self.first_site.server for row in group.servers):
+			group.append("servers", {"server": self.first_site.server}).db_insert()
+		with patch("press.api.site.get_current_team", return_value=server_team):
+			configuration = _get_dedicated_server_info_for_release_group(self.first_site.group)
+		self.assertEqual(configuration["case"], "dedicated_only_single")
+		server = configuration["dedicated_servers"][0]
+		candidate = frappe.get_doc({
+			"doctype": "Site", "group": self.first_site.group,
+			"server": server["name"], "cluster": server["cluster"],
+		})
+		with patch("press.press.doctype.site.site.get_current_team", return_value=server_team):
+			candidate.set_bench_for_server()
+		self.assertEqual(candidate.bench, self.first_site.bench)
+		self.assertEqual(candidate.cluster, self.first_site.cluster)
+
 class TestClientEndpointBoundary(FrappeTestCase):
 	def tearDown(self):
 		frappe.db.rollback()

@@ -25,9 +25,10 @@ class TestProvisioningProgress(FrappeTestCase):
 		)
 
 	def test_site_address_limits_match_the_underlying_press_site_validator(self):
-		for name in ("abc", "abcd", "a" * 33, "-hello", "hello-"):
-			with self.subTest(name=name), self.assertRaisesRegex(frappe.ValidationError, "5 to 32"):
+		for name in ("abc", "a" * 33, "-hello", "hello-"):
+			with self.subTest(name=name), self.assertRaisesRegex(frappe.ValidationError, "4 to 32"):
 				validate_requested_name(name)
+		validate_requested_name("demo")
 		validate_requested_name("hello")
 		validate_requested_name("a" * 32)
 
@@ -98,3 +99,16 @@ class TestMaintenanceBoundary(FrappeTestCase):
 			):
 				operation("server.example.test")
 		get_doc.assert_not_called()
+
+class TestDemoAddress(FrappeTestCase):
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def test_esafe_allows_demo_without_relaxing_other_press_installations(self):
+		from press.utils import validate_subdomain
+
+		with patch.dict(frappe.conf, {"esafe_cloud_enabled": True}):
+			validate_subdomain("demo")
+		with patch.dict(frappe.conf, {"esafe_cloud_enabled": False}):
+			with self.assertRaisesRegex(frappe.ValidationError, "5 or more"):
+				validate_subdomain("demo")
