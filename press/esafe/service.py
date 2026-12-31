@@ -5,6 +5,10 @@ from frappe.utils import add_days, get_datetime, now_datetime
 from press.esafe.context import operation_flag
 from press.esafe.periods import trial_expiry
 
+RECONCILIATION_ERROR = (
+	"Reconciliation failed. Inspect the background job and retry from the staff service page."
+)
+
 
 class CustomerService(Document):
 	def validate(self):
@@ -206,13 +210,15 @@ def enqueue_sync(name):
 def synchronize_service(name):
 	try:
 		frappe.get_doc("ESAFE Service", name).synchronize()
+		if frappe.db.get_value("ESAFE Service", name, "operation_error") == RECONCILIATION_ERROR:
+			frappe.db.set_value("ESAFE Service", name, "operation_error", None)
 	except Exception:
 		frappe.db.rollback()
 		frappe.db.set_value(
 			"ESAFE Service",
 			name,
 			"operation_error",
-			"Reconciliation failed. Inspect the background job and retry from the staff service page.",
+			RECONCILIATION_ERROR,
 		)
 		frappe.db.commit()
 		raise

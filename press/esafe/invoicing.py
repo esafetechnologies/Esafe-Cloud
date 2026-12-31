@@ -122,8 +122,15 @@ def ensure_invoice(service):
 		}
 	)
 	invoice.insert(ignore_permissions=True)
+	frappe.enqueue(
+		"press.esafe.invoicing.send_invoice_notification", name=invoice.name, enqueue_after_commit=True
+	)
+
+
+def send_invoice_notification(name):
+	invoice = frappe.get_doc("ESAFE Invoice", name)
 	frappe.sendmail(
-		recipients=[frappe.db.get_value("Team", service.team, "user")],
+		recipients=[frappe.db.get_value("Team", invoice.team, "user")],
 		subject=f"ESAFE CLOUD invoice {invoice.name}",
 		message=f"Your site invoice is ready. Sign in to {frappe.utils.get_url('/cloud')} to review and pay.",
 	)

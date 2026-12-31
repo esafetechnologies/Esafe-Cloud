@@ -183,6 +183,30 @@ class TestSiteBillingIsolation(FrappeTestCase):
 			result = client_invoices()
 		self.assertNotIn(invoice.name, [row.name for row in result["invoices"]])
 
+	@patch("frappe.sendmail", side_effect=frappe.OutgoingEmailError("No outgoing email account"))
+	@patch("frappe.enqueue")
+	def test_missing_email_does_not_rollback_readiness_or_duplicate_the_invoice(self, enqueue, sendmail):
+		from press.esafe.invoicing import send_invoice_notification
+
+		frappe.db.set_single_value("ESAFE Cloud Settings", "invoice_notice_days", 7)
+		frappe.db.set_value("Site", self.first.site, "status", "Active")
+		self.first.ready_at = self.first.trial_ends_at = None
+		self.first.status = "Creating"
+		self.first.save_state()
+		self.first.synchronize()
+		self.first.synchronize()
+		self.assertEqual(self.first.status, "Trial")
+		self.assertIsNotNone(self.first.ready_at)
+		invoices = frappe.get_all("ESAFE Invoice", filters={"service": self.first.name}, pluck="name")
+		self.assertEqual(len(invoices), 1)
+		sendmail.assert_not_called()
+		enqueue.assert_called_once_with(
+			"press.esafe.invoicing.send_invoice_notification", name=invoices[0], enqueue_after_commit=True
+		)
+		with self.assertRaisesRegex(frappe.OutgoingEmailError, "No outgoing email account"):
+			send_invoice_notification(invoices[0])
+		self.assertTrue(frappe.db.exists("ESAFE Invoice", invoices[0]))
+
 	@patch("press.esafe.service.enqueue_sync")
 	def test_confirmed_payment_preserves_an_explicit_staff_hold(self, *_):
 		self.first.set_staff_hold(True, "Investigating an account access issue")
