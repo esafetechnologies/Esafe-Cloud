@@ -1,5 +1,9 @@
 export async function request(method, values = {}, post = false) {
-	const url = `/api/method/press.api.esafe.${method}`
+	return callApi('esafe', method, values, post)
+}
+
+export async function callApi(namespace, method, values = {}, post = false) {
+	const url = `/api/method/press.api.${namespace}.${method}`
 	const options = {
 		credentials: 'same-origin',
 		headers: { Accept: 'application/json' },
@@ -16,7 +20,14 @@ export async function request(method, values = {}, post = false) {
 		post ? url : `${url}?${new URLSearchParams(values)}`,
 		options,
 	)
-	const result = await response.json()
+	let result
+	try {
+		result = await response.json()
+	} catch {
+		throw new Error(
+			'The service could not return a response. Refresh the page or sign in again.',
+		)
+	}
 	if (!response.ok || result.exc) throw new Error(message(result))
 	return result.message
 }

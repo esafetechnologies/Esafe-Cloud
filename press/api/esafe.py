@@ -73,6 +73,7 @@ def account():
 		"support_email": settings.support_email,
 		"test_mode": settings.dodo_environment == "Test",
 		"card_enabled": bool(settings.enable_card_payments),
+		"invoices_due": frappe.db.count("ESAFE Invoice", {"team": team.name, "status": "Unpaid"}),
 		"services": frappe.get_all(
 			"ESAFE Service",
 			filters={"team": team.name},
@@ -170,6 +171,13 @@ def provisioning_progress(service):
 	from press.esafe.progress import service_progress
 
 	return public_dates(service_progress(owned_document("ESAFE Service", service)))
+
+
+@frappe.whitelist()
+def invoice_list(start=0, service=None):
+	from press.esafe.portal_data import client_invoices
+
+	return public_dates(client_invoices(start, service))
 
 
 @frappe.whitelist(methods=["POST"])

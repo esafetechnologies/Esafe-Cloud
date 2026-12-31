@@ -5,11 +5,18 @@ from press.esafe.access import require_enabled, require_staff
 
 
 @frappe.whitelist()
-def overview(start=0):
+def overview(start=0, search=None):
+	from press.esafe.portal_data import search_filters
+
 	require_enabled()
 	require_staff()
 	start = max(0, frappe.utils.cint(start))
 	return {
+		"counts": {
+			"sites": frappe.db.count("ESAFE Service"),
+			"transfers": frappe.db.count("ESAFE Invoice", {"status": "Transfer Pending"}),
+			"reviews": frappe.db.count("ESAFE Payment Event", {"status": "Review Required"}),
+		},
 		"services": frappe.get_all(
 			"ESAFE Service",
 			fields=[
@@ -23,8 +30,10 @@ def overview(start=0):
 				"paid_until",
 				"operation_error",
 				"environment",
+				"ready_at",
 			],
 			order_by="creation desc",
+			or_filters=search_filters(search, ["name", "site", "app", "team"]),
 			start=start,
 			page_length=50,
 		),
@@ -132,6 +141,14 @@ def infrastructure_status():
 	from press.esafe.operations import configuration_report
 
 	return configuration_report()
+
+
+@frappe.whitelist()
+def workspace(section, start=0, search=None):
+	from press.api.esafe import public_dates
+	from press.esafe.portal_data import staff_workspace
+
+	return public_dates(staff_workspace(section, start, search))
 
 
 @frappe.whitelist()

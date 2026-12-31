@@ -1,42 +1,55 @@
 <!doctype html>
 <html lang="en">
 <head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<meta name="csrf-token" content="{{ csrf_token }}">
-	<title>Your account · {{ brand }}</title>
-	<link rel="stylesheet" href="/assets/press/esafe/cloud.css">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token | e }}">
+  <title>Your workspace · {{ brand | e }}</title>
+  <link rel="stylesheet" href="/assets/press/esafe/cloud.css">
 </head>
-<body data-signed-in="{{ 'yes' if signed_in else 'no' }}">
-	<header class="topbar"><a href="/cloud" class="brand"><span class="brand-icon">E</span>{{ brand }}</a>
-		<nav aria-label="Account navigation">
-		{% if staff %}<a href="/esafe-admin">Team dashboard</a><a href="/app/esafe-app">Manage catalog</a>{% endif %}
-		{% if signed_in %}<button id="logout" class="link-button">Sign out</button>{% else %}<a href="/login?redirect-to=/cloud">Sign in</a>{% endif %}
-		</nav>
-	</header>
-	<main>
-		<div id="notice" role="status" aria-live="polite" hidden></div>
-		{% if signed_in %}
-		<section class="intro"><p class="eyebrow">YOUR WORKSPACE</p><h1>Your apps. Your business.</h1><p>Create a site, manage your account, and keep everything running.</p></section>
-		<div class="workspace">
-			<section class="panel"><div class="section-heading"><div><h2>Your sites</h2><p>Each site has its own trial, invoices and payments.</p></div><button id="refresh" class="secondary">Refresh</button></div><div id="sites" aria-live="polite"><p>Loading your sites…</p></div></section>
-			<aside class="panel"><h2>Your account</h2><form id="profile-form"><label>Account name<input name="full_name" required maxlength="100" autocomplete="name"></label><p id="email" class="muted"></p><button class="secondary">Save details</button></form><div class="divider"></div><h3>A little help?</h3><p>Our team can help with your sites and payments.</p><a id="support" hidden>Contact ESAFE</a><a href="/update-password">Change password</a></aside>
-		</div>
-		<section class="panel catalog-section"><p class="eyebrow">GROW YOUR WORKSPACE</p><h2>Create a new site</h2><p>Choose an app. Get seven days free from the moment your site is ready. No card needed.</p><div id="catalog" class="catalog"></div></section>
-		<section id="billing-panel" class="panel" hidden><div class="section-heading"><h2 id="billing-title">Site invoices</h2><button id="close-billing" class="secondary">Close</button></div><div id="invoices"></div><div id="bank-details" class="bank-details" hidden></div></section>
-		{% else %}
-		<section class="guest-layout"><div class="guest-copy"><p class="eyebrow">YOUR BUSINESS, IN THE CLOUD</p><h1>A home for the apps<br>that run your business.</h1><p>Launch your own site with ESAFE. Try it free for seven days, then choose monthly or yearly billing.</p><ul><li>No card required to start</li><li>Separate billing for every site</li><li>Pay by card or bank transfer</li></ul><a class="button secondary" href="/login?redirect-to=/cloud">Already have an account? Sign in</a></div>
-		<div class="panel signup-panel"><h2>Create your ESAFE account</h2><p>Your first site is a few steps away.</p>
-		<form id="signup-form"><label>Email address<input type="email" name="email" required autocomplete="email"></label><label class="checkbox"><input type="checkbox" name="consent" required><span>I agree to the {% if terms_url %}<a href="{{ terms_url | e }}" target="_blank" rel="noopener">terms</a>{% else %}terms{% endif %} and {% if privacy_url %}<a href="{{ privacy_url | e }}" target="_blank" rel="noopener">privacy policy</a>{% else %}privacy policy{% endif %}.</span></label><button {% if not terms_url or not privacy_url %}disabled{% endif %}>Send verification code</button>{% if not terms_url or not privacy_url %}<p>Account registration will open when ESAFE publishes its terms and privacy policy.</p>{% endif %}</form>
-		<form id="verify-form" hidden><label>Verification code<input name="otp" required autocomplete="one-time-code" inputmode="numeric"></label><button>Verify email</button></form>
-		<form id="complete-form" hidden><label>First name<input name="first_name" required autocomplete="given-name"></label><label>Last name<input name="last_name" autocomplete="family-name"></label><label>Country<select name="country" required><option value="">Select your country</option></select></label><label>Password<input name="password" type="password" required autocomplete="new-password" minlength="10"></label><button>Create account</button></form>
-		</div></section>
-		{% endif %}
-		<footer>{{ brand }} <span>·</span> {{ release }} <span>·</span> Managed by the ESAFE team</footer>
-	</main>
-	<dialog id="create-dialog"><form id="create-form"><h2>Create your site</h2><p id="selected-app"></p><label>Business name for your site address<input name="site_name" required pattern="[a-z][a-z0-9-]{3,30}[a-z0-9]" minlength="5" maxlength="32" placeholder="your-business" autocomplete="off"></label><p id="site-address"></p><label>Currency<select name="currency"><option>LKR</option><option>USD</option></select></label><label>Billing period<select name="interval"><option>Monthly</option><option>Yearly</option></select></label><p id="selected-price"></p><p>Seven days free once your site is ready. We will never charge your card automatically.</p><div class="actions"><button type="button" id="cancel-create" class="secondary">Cancel</button><button>Create site</button></div></form></dialog>
-	<dialog id="transfer-dialog"><form id="transfer-form"><h2>Submit bank transfer</h2><p>Our team checks receipt of the funds before approving access.</p><label>Bank transfer reference<input name="reference" required minlength="3" maxlength="100"></label><label>Additional details<textarea name="note" maxlength="1000"></textarea></label><div class="actions"><button type="button" id="cancel-transfer" class="secondary">Cancel</button><button>Submit for review</button></div></form></dialog>
-	<dialog id="progress-dialog"><h2>Site setup</h2><div id="progress-content" role="status" aria-live="polite"></div><form method="dialog"><button>Close</button></form></dialog>
-	<script type="module" src="/assets/press/esafe/cloud.js"></script>
-</body>
-</html>
+<body data-signed-in="{{ 'yes' if signed_in else 'no' }}" class="{{ 'portal-shell' if signed_in else 'guest-shell' }}">
+<a class="skip-link" href="#main-content">Skip to content</a>
+{% if signed_in %}
+<aside class="sidebar" id="portal-navigation">
+  <a href="/cloud" class="brand"><span class="brand-icon">E</span><span>{{ brand | e }}<small>Client portal</small></span></a>
+  <nav aria-label="Client navigation">
+    <a href="/cloud" data-route="overview"><span data-icon="home"></span>Overview</a>
+    <a href="/cloud/sites" data-route="sites"><span data-icon="layers"></span>My sites</a>
+    <a href="/cloud/apps" data-route="apps"><span data-icon="grid"></span>App catalog</a>
+    <a href="/cloud/invoices" data-route="invoices"><span data-icon="invoice"></span>Invoices</a>
+    <a href="/cloud/account" data-route="account"><span data-icon="user"></span>Account</a>
+    <a href="/cloud/help" data-route="help"><span data-icon="help"></span>Help</a>
+  </nav>
+  <div class="sidebar-footer">Managed by the ESAFE team{% if staff %}<a href="/esafe-admin">Team dashboard</a>{% endif %}</div>
+</aside>
+<div class="portal-body">
+<header class="context-bar"><button id="nav-toggle" class="secondary mobile-menu" aria-controls="portal-navigation" aria-expanded="false">Menu</button><p>Workspace <span>/</span> <strong id="page-label">Overview</strong></p><a href="/cloud/account" data-route="account" class="button secondary"><span data-icon="user"></span>Your account</a></header>
+<main id="main-content" tabindex="-1">
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <header class="page-heading"><div><h1 id="page-heading">Your workspace</h1><p id="page-description">Your business apps, sites and payments in one place.</p></div><a href="/cloud/apps" data-route="apps" class="button">Create a site</a></header>
+  <section data-page="overview">
+    <div class="summary-strip" aria-label="Workspace summary"><div><span>Sites</span><strong id="count-sites">—</strong></div><div><span>Trials</span><strong id="count-trials">—</strong></div><div><span>Invoices due</span><strong id="count-invoices">—</strong></div></div>
+    <section class="panel"><div class="section-heading"><h2>Your sites</h2><a href="/cloud/sites" data-route="sites">View all sites</a></div><div id="overview-sites" class="table-region"><p>Loading your sites…</p></div></section>
+    <div class="overview-bottom"><section class="panel"><h2>Start something new</h2><p>Choose a business app to get started on ESAFE CLOUD.</p><div id="overview-apps"></div></section><section class="panel help-panel"><h2>We handle the technical work</h2><p>Your ESAFE team manages hosting, updates and maintenance.</p><a class="button secondary" href="/cloud/help" data-route="help">Contact support</a></section></div>
+  </section>
+  <section data-page="sites" hidden>
+    <section class="panel"><div class="section-heading"><h2>Your sites</h2><button id="refresh" class="secondary">Refresh</button></div><label class="search-field">Find a site<input id="site-search" type="search" placeholder="Search by site or app"></label><div id="sites" class="table-region"><p>Loading your sites…</p></div></section>
+  </section>
+  <section data-page="apps" hidden><section class="panel"><h2>Choose your business app</h2><p>Seven days free from readiness. No card required. Your ESAFE team handles setup and maintenance.</p><div id="catalog" class="catalog"><p>Loading available apps…</p></div></section></section>
+  <section data-page="invoices" hidden><section class="panel" id="billing-panel"><div class="section-heading"><div><h2 id="billing-title">Invoices and payments</h2><p>Each invoice belongs to one site. Your card is never charged automatically.</p></div><button id="invoice-refresh" class="secondary">Refresh</button></div><label class="search-field">Filter by site<select id="invoice-site"><option value="">All sites</option></select></label><div id="invoices" class="table-region"><p>Loading invoices…</p></div><div id="bank-details" class="bank-details" hidden></div><div class="pagination"><button id="invoice-previous" class="secondary">Previous</button><button id="invoice-next" class="secondary">Next</button></div></section></section>
+  <section data-page="account" hidden><section class="panel narrow-panel"><h2>Account details</h2><form id="profile-form"><label>Account name<input name="full_name" required maxlength="100" autocomplete="name"></label><p id="email" class="muted"></p><button>Save details</button></form><div class="divider"></div><h3>Security</h3><p>Use the standard password recovery flow to change your password.</p><a href="/login?redirect-to=/cloud/account#forgot">Reset password</a><div class="divider"></div><button id="logout" class="secondary">Sign out</button></section></section>
+  <section data-page="help" hidden><div class="overview-bottom"><section class="panel"><h2>How ESAFE CLOUD works</h2><details open><summary>When does my trial begin?</summary><p>Your seven-day trial starts when your site is ready to use. Waiting for setup does not use your trial days.</p></details><details><summary>How do payments work?</summary><p>Pay each site's monthly or yearly invoice manually by an available card or bank transfer method. Bank transfers need employee verification.</p></details><details><summary>What happens if access is paused?</summary><p>Your data is retained. Confirmed payment or an approved extension can restore access. Staff holds require a separate staff decision.</p></details><details><summary>Who manages updates and customization?</summary><p>The ESAFE team manages deployment and maintenance. Customization and AI usage are separately quoted by the team.</p></details></section><section class="panel help-panel"><h2>Talk to the ESAFE team</h2><p>Include your site address and invoice number when asking about a payment or setup problem.</p><a id="support" class="button secondary" hidden>Contact ESAFE</a><p id="support-unavailable">Support contact details are being configured.</p></section></div></section>
+  <footer>{{ brand | e }} · {{ release | e }} · Managed by the ESAFE team</footer>
+</main></div>
+{% else %}
+<header class="topbar"><a href="/cloud" class="brand"><span class="brand-icon">E</span>{{ brand | e }}</a><a class="button secondary" href="/login?redirect-to=/cloud">Sign in</a></header>
+<main id="main-content"><div id="notice" role="status" aria-live="polite" hidden></div><section class="guest-layout"><div class="guest-copy"><h1>A home for the apps that run your business.</h1><p>Launch your own site with ESAFE. Try it free for seven days once your site is ready.</p><ul><li>No card required to start</li><li>Separate billing for every site</li><li>Managed by the ESAFE team</li></ul><a href="/login?redirect-to=/cloud">Already have an account? Sign in</a></div><section class="panel signup-panel"><h2>Create your ESAFE account</h2><p id="signup-step">Start with your email address.</p>
+<form id="signup-form"><label>Email address<input type="email" name="email" required autocomplete="email"></label><label class="checkbox"><input type="checkbox" name="consent" required><span>I agree to the {% if terms_url %}<a href="{{ terms_url | e }}" target="_blank" rel="noopener">terms</a>{% else %}terms{% endif %} and {% if privacy_url %}<a href="{{ privacy_url | e }}" target="_blank" rel="noopener">privacy policy</a>{% else %}privacy policy{% endif %}.</span></label><button {% if not terms_url or not privacy_url %}disabled{% endif %}>Send verification code</button>{% if not terms_url or not privacy_url %}<p>Registration will open when ESAFE publishes its terms and privacy policy.</p>{% endif %}</form>
+<form id="verify-form" hidden><label>Verification code<input name="otp" required autocomplete="one-time-code" inputmode="numeric"></label><button>Verify email</button></form>
+<form id="complete-form" hidden><label>First name<input name="first_name" required autocomplete="given-name"></label><label>Last name<input name="last_name" autocomplete="family-name"></label><label>Country<select name="country" required><option value="">Select your country</option></select></label><label>Password<input name="password" type="password" required autocomplete="new-password" minlength="10"></label><button>Create account</button></form>
+</section></section><footer>{{ brand | e }} · Managed by the ESAFE team</footer></main>
+{% endif %}
+<dialog id="create-dialog" aria-labelledby="create-title"><form id="create-form"><div class="section-heading"><h2 id="create-title">Create your site</h2><button type="button" id="cancel-create" class="secondary">Close</button></div><ol class="step-list"><li id="details-step" aria-current="step">1 · Site details</li><li id="review-step">2 · Review</li></ol><p id="selected-app"></p><fieldset id="site-inputs"><legend class="sr-only">Site details</legend><label>Business name / site address<input name="site_name" required pattern="[a-z][a-z0-9-]{3,30}[a-z0-9]" minlength="5" maxlength="32" placeholder="your-business" autocomplete="off"></label><p id="site-address" class="address-preview"></p><div class="form-columns"><label>Currency<select name="currency"><option>LKR</option><option>USD</option></select></label><label>Billing period<select name="interval"><option>Monthly</option><option>Yearly</option></select></label></div><p id="selected-price"></p></fieldset><section id="create-review" hidden aria-label="Review site details"></section><p class="info-note">Seven days free once your site is ready. No card required. We never charge your card automatically.</p><div class="actions"><button type="button" id="create-back" class="secondary" hidden>Back</button><button id="create-submit">Review details</button></div></form></dialog>
+<dialog id="transfer-dialog" aria-labelledby="transfer-title"><form id="transfer-form"><h2 id="transfer-title">Submit bank transfer</h2><p>Our team checks receipt of the funds before approving access.</p><div id="transfer-bank-details" class="bank-details"></div><label>Bank transfer reference<input name="reference" required minlength="3" maxlength="100"></label><label>Additional details<textarea name="note" maxlength="1000"></textarea></label><div class="actions"><button type="button" id="cancel-transfer" class="secondary">Cancel</button><button>Submit for review</button></div></form></dialog>
+<dialog id="progress-dialog" aria-labelledby="progress-title"><h2 id="progress-title">Site setup</h2><div id="progress-content" role="status" aria-live="polite"></div><form method="dialog"><button class="secondary">Close</button></form></dialog>
+<script type="module" src="/assets/press/esafe/cloud.js"></script>
+</body></html>

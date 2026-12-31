@@ -63,6 +63,8 @@ base_template_map = {
 update_website_context = ["press.overrides.update_website_context"]
 
 website_route_rules = [
+	{"from_route": "/cloud/<path:portal_path>", "to_route": "cloud"},
+	{"from_route": "/esafe-admin/<path:workspace_path>", "to_route": "esafe-admin"},
 	{"from_route": "/cloud-invoice/<invoice>", "to_route": "cloud-invoice"},
 	{"from_route": "/dashboard/<path:app_path>", "to_route": "dashboard"},
 ]
