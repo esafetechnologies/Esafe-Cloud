@@ -2,6 +2,16 @@
 
 ## 0.1.0-dev — unreleased
 
+### Verified on Hetzner
+
+- Real ESAFE POS source addition, image build, Active verification bench and
+  clean site creation; browser-observed automatic deployment/setup progress.
+- Client portal trial creation and exactly one per-site invoice; 46 focused
+  regression tests pass. See `LIVE-VALIDATION-2027-01-01.md`.
+- Fixed legacy deploy response routing, one-time login route access and a stale
+  catalog provisioning target. Invoice mail now runs after commit so missing
+  email cannot roll back site readiness or the trial clock.
+
 ### Added
 
 - Separate responsive client/staff navigation, reviewed site creation and

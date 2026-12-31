@@ -1,5 +1,18 @@
 # ESAFE CLOUD deployment
 
+## Latest verified checkpoint — 1 January 2027
+
+Application code is deployed through `47c69e3f6` on `develop`. The active Real
+Clients bench is `bench-0001-000002-cloud`; Testing is
+`bench-0002-000003-cloud`. The published catalog target now uses the active
+Real Clients bench. The older defaults and observations below are historical.
+
+The isolated `bench-0003-000001-cloud` verification bench is Active with Frappe
+16.69.1, EBOS/ERPNext 16.64.2 and ESAFE POS 8.0.50. Its clean internal site and
+a separate client-portal trial both completed provisioning. No existing sites
+were migrated to the verification bench. Progress, invoice and 46 regression
+checks are recorded in [live validation](LIVE-VALIDATION-2027-01-01.md).
+
 Production control panel: https://cloud.esafepos.com/cloud
 Staff management: https://cloud.esafepos.com/esafe-admin
 

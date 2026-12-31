@@ -1,5 +1,18 @@
 # ESAFE CLOUD plan book
 
+## Hetzner live verification — 1 January 2027
+
+Deployed application code through `47c69e3f6` on `develop`. Completed a real
+staff app addition, Docker build, bench provisioning, clean internal site and
+client-portal trial creation. Progress advanced automatically and finished with
+21/21 steps and an Active bench. The portal trial and per-site invoice were
+verified. All 46 focused regressions pass on `test_esafe_cloud`.
+
+Live testing also fixed the legacy build/pipeline routing mismatch, blocked
+temporary login route, stale catalog bench target and email failure rolling
+back readiness. Exact resources, backup evidence, versions and limitations are
+in [the live validation record](LIVE-VALIDATION-2027-01-01.md).
+
 ## Client/staff UI and deployment progress checkpoint
 
 Implemented separate client/staff page navigation, reviewed site creation,
