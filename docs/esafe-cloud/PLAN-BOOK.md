@@ -10,8 +10,10 @@ does not require marketplace publication. Image builds and bench provisioning
 remain distinct. See [UI validation](UI-VALIDATION.md) and
 [UI research](UI-RESEARCH.md) for evidence and remaining integration checks.
 
-Server tests and live deployment of this checkpoint remain unverified. Preserve
-the dedicated test site and validate there before moving this checkpoint live.
+After the user selected `test_esafe_cloud`, all three deployment regressions and
+the account invoice isolation regression passed against an isolated archive of
+`131cd2cf3`. The combined branch build passed. Live deployment and end-to-end
+app installation remain unverified; the running server checkout was unchanged.
 
 This book records decisions, implementation status, validation and deployment.
 Update it with every feature, fix, migration and release. Never label written code

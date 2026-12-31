@@ -56,8 +56,12 @@ queues remain empty rather than copying fictional reference incidents.
 ## Validation limits and release work
 
 The final production frontend build passed (Vite 21.56 seconds, Yarn exit 0).
-New Python modules pass focused Ruff checks. Regression tests are written, but
-server execution requires the user's test-site selection under repository rules.
+New Python modules pass focused Ruff checks. The user selected `test_esafe_cloud`.
+An isolated archive of `131cd2cf3` was imported through `PYTHONPATH`, leaving the
+running Press checkout unchanged. `press.esafe.test_deployment` passed all three
+tests; the account invoice isolation regression in `press.esafe.test_esafe`
+passed separately. The combined branch frontend build also passed (Yarn exit 0).
+These four checks do not validate a full deployment or app installation.
 This checkpoint does not certify a production deployment. Monitoring credentials,
 email, payment approval, AI configuration and repository-specific app validation
 remain separate launch dependencies.
