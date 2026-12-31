@@ -855,6 +855,7 @@ def deploy_and_update(
 	sites: list | None = None,
 	run_will_fail_check: bool = True,
 	trigger_patch_deploy: bool = False,
+	return_metadata: bool = False,
 ):
 	use_new_deploy_flow = frappe.db.get_single_value("Press Settings", "use_new_deploy_flow") or 0
 
@@ -862,7 +863,7 @@ def deploy_and_update(
 		validate_app_hashes(apps)
 
 		# Returns name of the Deploy Candidate that is running the build
-		return get_bench_update(
+		build = get_bench_update(
 			name,
 			apps,
 			sites,
@@ -871,6 +872,7 @@ def deploy_and_update(
 			run_will_fail_check,
 			trigger_patch_deploy=trigger_patch_deploy,
 		)
+		return {"name": build, "doctype": "Deploy Candidate Build"} if return_metadata else build
 
 	# We check permissions early on and don't change permissions in the middle of the Workflow
 	current_team = get_current_team()
@@ -889,7 +891,11 @@ def deploy_and_update(
 		run_will_fail_check=run_will_fail_check,
 		trigger_patch_deploy=trigger_patch_deploy,
 	)
-	return release_pipeline.name
+	return (
+		{"name": release_pipeline.name, "doctype": "Release Pipeline"}
+		if return_metadata
+		else release_pipeline.name
+	)
 
 
 @frappe.whitelist()

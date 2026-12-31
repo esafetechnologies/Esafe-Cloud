@@ -609,6 +609,7 @@ export default {
 					apps: this.selectedApps,
 					sites: this.selectedSites,
 					run_will_fail_check: !this.ignoreWillFailCheck,
+					return_metadata: true,
 				},
 				validate() {
 					if (
@@ -620,12 +621,14 @@ export default {
 					}
 				},
 				onSuccess(candidate) {
-					// Backward compatibility in case we switch to the older deploy flow which returns a candidate
 					if (candidate) {
 						this.$router.push({
-							name: 'Release Pipeline',
+							name:
+								candidate.doctype === 'Deploy Candidate Build'
+									? 'Deploy Candidate'
+									: 'Release Pipeline',
 							params: {
-								id: candidate,
+								id: candidate.name,
 								name: this.bench,
 							},
 						})

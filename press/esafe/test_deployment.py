@@ -17,6 +17,20 @@ class TestDeploymentProgress(FrappeTestCase):
 
 		validate_path("/api/method/frappe.www.login.login_via_key")
 
+	@patch("press.api.bench.validate_app_hashes")
+	@patch("press.api.bench.get_bench_update")
+	@patch("frappe.db.get_single_value", return_value=0)
+	def test_legacy_deploy_identifies_its_build_and_preserves_old_string_callers(self, _, update, __):
+		from press.api.bench import deploy_and_update
+
+		update.return_value.deploy.return_value = "verification-build"
+		frappe.set_user("Administrator")
+		self.assertEqual(
+			deploy_and_update("verification-group", [], return_metadata=True),
+			{"name": "verification-build", "doctype": "Deploy Candidate Build"},
+		)
+		self.assertEqual(deploy_and_update("verification-group", []), "verification-build")
+
 	def test_a_successful_image_build_does_not_claim_missing_or_installing_benches_are_ready(self):
 		self.assertEqual(provisioning_status("Success", [], True), "Pending")
 		self.assertEqual(provisioning_status("Success", [frappe._dict(status="Installing")], True), "Pending")
