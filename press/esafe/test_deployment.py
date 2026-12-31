@@ -11,6 +11,12 @@ class TestDeploymentProgress(FrappeTestCase):
 	def tearDown(self):
 		frappe.db.rollback()
 
+	@patch("frappe.get_cached_value", return_value="Website User")
+	def test_guest_login_link_can_reach_frappe_key_validation(self, _):
+		from press.auth import validate_path
+
+		validate_path("/api/method/frappe.www.login.login_via_key")
+
 	def test_a_successful_image_build_does_not_claim_missing_or_installing_benches_are_ready(self):
 		self.assertEqual(provisioning_status("Success", [], True), "Pending")
 		self.assertEqual(provisioning_status("Success", [frappe._dict(status="Installing")], True), "Pending")
