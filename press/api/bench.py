@@ -508,6 +508,7 @@ def installable_apps(name):
 @protected("Release Group")
 def all_apps(name: str):
 	"""Return all apps in the marketplace that are not installed in the release group for adding new apps"""
+	from press.esafe.team_catalog import team_apps
 
 	release_group = frappe.get_doc("Release Group", name)
 	installed_apps = [app.app for app in release_group.apps]
@@ -518,7 +519,7 @@ def all_apps(name: str):
 	)
 
 	if not marketplace_apps:
-		return []
+		return team_apps(release_group)
 
 	AppSource = frappe.qb.DocType("App Source")
 	AppSourceVersion = frappe.qb.DocType("App Source Version")
@@ -562,7 +563,7 @@ def all_apps(name: str):
 
 		app["total_installs"] = total_installs_by_app.get(app["name"], 0)
 
-	return marketplace_apps
+	return marketplace_apps + team_apps(release_group, [app.app for app in marketplace_apps])
 
 
 @frappe.whitelist()
