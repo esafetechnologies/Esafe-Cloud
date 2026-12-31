@@ -13,6 +13,7 @@ import {
 	h,
 	nextTick,
 	onBeforeUnmount,
+	onMounted,
 	reactive,
 	ref,
 	watch,
@@ -100,6 +101,7 @@ const pipeline = props.deployview
 				if (statuses?.includes('Failure')) fetchSetErrs()
 
 				if (
+					socket &&
 					['Pending', 'Running'].includes(data.status) &&
 					!wired.has(wiredId)
 				) {
@@ -186,7 +188,6 @@ const dummyStages = ref([
 	{ label: 'Pre-release checks', status: 'Success' },
 	{ label: 'Preparing for deployment', status: 'Success' },
 	{ label: 'Building', status: 'Pending' },
-	{ label: 'Deploying', status: 'Pending' },
 ])
 
 const handleDummyStage = (x) => {
@@ -194,10 +195,6 @@ const handleDummyStage = (x) => {
 
 	dummyStages.value[2].status = x.status
 
-	const pendingState = ['Success', 'Failure'].includes(x.status)
-		? x.status
-		: 'Pending'
-	dummyStages.value[3].status = pendingState
 }
 
 const setAutomaticOutput = (steps: any) => {
@@ -218,17 +215,19 @@ const setAutomaticOutput = (steps: any) => {
 }
 
 watch(
-	() => buildIds.value,
-	(ids: string[], oldIds: string[]) => {
-		if (JSON.stringify(ids) === JSON.stringify(oldIds)) return
-
+	[() => buildIds.value, () => pipeline?.doc?.status],
+	([ids]: [string[], string | undefined]) => {
 		ids.forEach((id: string) => {
 			if (!builds.value[id]) {
 				builds.value[id] = createDocumentResource({
 					doctype: 'Deploy Candidate Build',
 					name: id,
 					auto: true,
-					onSuccess: handleDummyStage,
+					onSuccess: (data) => {
+						handleDummyStage(data)
+						if (id === activeBuildId.value && !output.id)
+							setAutomaticOutput(data.build_steps || [])
+					},
 				})
 
 				if (builds.value[id]?.doc) {
@@ -236,7 +235,11 @@ watch(
 				}
 			}
 
-			if (socket && !wired.has(id) && pipeline?.doc?.status === 'Running') {
+			if (
+				socket &&
+				!wired.has(id) &&
+				(props.deployview || pipeline?.doc?.status === 'Running')
+			) {
 				socket.emit('doc_subscribe', 'Deploy Candidate Build', id)
 
 				socket.on(`bench_deploy:${id}:steps`, (data) => {
@@ -255,9 +258,8 @@ watch(
 					const rgDoc = getCachedDocumentResource('Release Group', group)
 					if (rgDoc) rgDoc.reload()
 				})
+				wired.add(id)
 			}
-
-			if (pipeline?.doc?.status === 'Running') wired.add(id)
 		})
 	},
 	{ immediate: true },
@@ -314,6 +316,9 @@ const handleDocUpdate = props.deployview
 		}
 
 onBeforeUnmount(() => {
+	clearTimeout(progressTimer)
+	progressStopped = true
+	if (!socket) return
 	if (!props.deployview) {
 		socket.emit('doc_unsubscribe', 'Release Pipeline', props.id)
 		socket.off('doc_update', handleDocUpdate)
@@ -342,6 +347,59 @@ onBeforeUnmount(() => {
 		socket.off('agent_job_update', handleAgentJobUpdate)
 		wired.delete('agent_job_update')
 	}
+})
+
+const progressRefreshing = ref(false)
+const progressError = ref('')
+let progressTimer: ReturnType<typeof setTimeout>
+let progressStopped = false
+const pendingProgress = (status: string | undefined) =>
+	!status ||
+	[
+		'Draft',
+		'Scheduled',
+		'Pending',
+		'Preparing',
+		'Running',
+		'Retrying',
+	].includes(status)
+
+async function refreshProgress() {
+	clearTimeout(progressTimer)
+	if (progressRefreshing.value || progressStopped) return
+	progressRefreshing.value = true
+	try {
+		if (!document.hidden) {
+			if (pipeline) await pipeline.reload()
+			await Promise.all(
+				Object.values(builds.value).map((build) => build.reload()),
+			)
+			if (agentJobs)
+				await Promise.all(
+					Object.values(agentJobs.value).map((job: any) => job.reload()),
+				)
+			const steps = builds.value[activeBuildId.value]?.doc?.build_steps || []
+			const selected = steps.find((step: any) => step.name === output.id)
+			if (selected) {
+				output.val = selected.output || 'No Output'
+				output.status = selected.status
+			} else if (!output.id) setAutomaticOutput(steps)
+			progressError.value = ''
+		}
+	} catch {
+		progressError.value =
+			'Progress could not be refreshed. Check connectivity and try Refresh progress.'
+	} finally {
+		progressRefreshing.value = false
+		const active = props.deployview
+			? builds.value[activeBuildId.value]?.doc?.status
+			: pipeline?.doc?.status
+		if (!progressStopped && pendingProgress(active))
+			progressTimer = setTimeout(refreshProgress, 5000)
+	}
+}
+onMounted(() => {
+	progressTimer = setTimeout(refreshProgress, 5000)
 })
 
 const tabState = ref('Tasks')
@@ -538,10 +596,11 @@ const redeploy = (noCache: boolean) => {
 	>
 		<!-- header -->
 		<div class="flex gap-2 items-center">
+			<Button :loading="progressRefreshing" @click="refreshProgress"
+				>Refresh progress</Button
+			>
 			<Button :route="`/groups/${name}/deploys?pipeline=${!deployview}`">
-				<template #icon>
-					<lucide-chevron-left class="size-4" />
-				</template>
+				<template #icon> <lucide-chevron-left class="size-4" /> </template>
 			</Button>
 
 			<h2 class="text-ink-gray-9 text-lg font-medium">
@@ -587,9 +646,7 @@ const redeploy = (noCache: boolean) => {
 
 			<Dropdown v-if="dropdownOptions?.length" :options="dropdownOptions">
 				<Button>
-					<template #icon>
-						<lucide-more-horizontal class="size-4" />
-					</template>
+					<template #icon> <lucide-more-horizontal class="size-4" /> </template>
 				</Button>
 			</Dropdown>
 		</div>
@@ -629,6 +686,9 @@ const redeploy = (noCache: boolean) => {
 		</section>
 
 		<!-- deploy steps + output -->
+		<p v-if="progressError" class="text-ink-red-4" role="alert">
+			{{ progressError }}
+		</p>
 		<div
 			class="flex flex-col md:flex-row rounded border p-3 pt-1 flex-1 min-h-0"
 			:class='output.opened? "": "!pr-0" '
@@ -668,7 +728,7 @@ const redeploy = (noCache: boolean) => {
 
 				<!-- list of errors -->
 				<template v-else>
-					<div v-for='x in errList' class="flex flex-col gap-1">
+					<div v-for="x in errList" class="flex flex-col gap-1">
 						<Collapsable headerCss="py-3" class="mb-3" opened>
 							<template #prefix>
 								<StatusIcon

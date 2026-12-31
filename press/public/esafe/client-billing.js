@@ -15,6 +15,9 @@ export function setupBilling({ getAccount, onUpdate, navigate }) {
 	let filter = ''
 	const selector = document.getElementById('invoice-site')
 	const load = async (params = new URLSearchParams()) => {
+		document.getElementById('payment-environment').hidden = !(
+			getAccount().test_mode && getAccount().card_enabled
+		)
 		const service = params.get('service') || ''
 		if (filter !== service) offset = 0
 		filter = service

@@ -4,6 +4,12 @@
 
 ### Added
 
+- Separate responsive client/staff navigation, reviewed site creation and
+  per-site invoice filtering, with researched UI references and validation log.
+- Staff deployment step/output viewer and compatible GitHub App Source picker.
+- Direct-build live event subscriptions, periodic refresh and visible failures.
+  Image-build success no longer implies successful bench deployment.
+
 - Three configurable ESAFE hosting package slots and optional plan-picker
   restriction; existing plans/subscriptions are preserved. Package specifications
   and live configuration remain pending.

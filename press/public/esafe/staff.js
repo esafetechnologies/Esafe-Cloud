@@ -1,3 +1,4 @@
+import { setupBenchApps } from './bench-apps.js'
 import { action, element, money, notice } from './request.js'
 import { setupStaffActions, staffRequest } from './staff-actions.js'
 import { setupWorkspace } from './staff-workspace.js'
@@ -200,8 +201,10 @@ async function refresh() {
 async function start() {
 	actions = setupStaffActions(refresh)
 	workspace = setupWorkspace()
+	setupBenchApps()
 	loading = Promise.all([loadOperations(), loadReadiness()])
 	router = createRouter('/esafe-admin', pages, async (page, params) => {
+		if (page !== 'deployments') workspace.stopProgress()
 		await loading
 		if (page === 'sites' && params.get('service')) {
 			search = params.get('service')

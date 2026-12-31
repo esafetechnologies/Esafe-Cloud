@@ -54,8 +54,6 @@ async function loadAccount() {
 	document.getElementById('support').hidden = !available
 	document.getElementById('support-unavailable').hidden = Boolean(available)
 	if (available) document.getElementById('support').href = `mailto:${contact}`
-	if (account.test_mode && account.card_enabled)
-		notice('Test environment: card payments here do not move real money.')
 	billing.updateSites(account.services)
 	renderSites()
 }
@@ -161,14 +159,19 @@ async function loadCatalog() {
 	}
 	for (const product of products.slice(0, 3)) {
 		const row = element('div', undefined, 'app-preview')
+		const left = element('div', undefined, 'app-title')
+		const mark = element('span', undefined, 'app-mark')
+		mark.dataset.icon = 'grid'
 		const description = element('div')
 		description.append(
 			element('h3', product.title),
 			element('p', product.description),
 		)
-		row.append(description, link('View app', '/cloud/apps', '', 'apps'))
+		left.append(mark, description)
+		row.append(left, link('View app', '/cloud/apps', '', 'apps'))
 		preview.append(row)
 	}
+	decorateIcons()
 }
 
 async function showProgress(service) {

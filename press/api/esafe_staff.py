@@ -152,6 +152,28 @@ def workspace(section, start=0, search=None):
 
 
 @frappe.whitelist()
+def deployment_progress(kind, name):
+	from press.api.esafe import public_dates
+	from press.esafe.deployment import deployment_progress as progress
+
+	return public_dates(progress(kind, name))
+
+
+@frappe.whitelist()
+def app_source_options(group=None):
+	from press.esafe.bench_apps import app_source_options as options
+
+	return options(group)
+
+
+@frappe.whitelist(methods=["POST"])
+def add_bench_app(group, source, reason):
+	from press.esafe.bench_apps import add_bench_app as add
+
+	return add(group, source, reason)
+
+
+@frappe.whitelist()
 def server_detail(server):
 	from press.esafe.maintenance import server_detail as detail
 

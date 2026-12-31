@@ -1,0 +1,40 @@
+from unittest.mock import patch
+
+import frappe
+from frappe.tests.utils import FrappeTestCase
+
+from press.esafe.deployment import deployment_progress, provisioning_status
+from press.esafe.portal_data import staff_workspace
+
+
+class TestDeploymentProgress(FrappeTestCase):
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def test_a_successful_image_build_does_not_claim_missing_or_installing_benches_are_ready(self):
+		self.assertEqual(provisioning_status("Success", [], True), "Pending")
+		self.assertEqual(provisioning_status("Success", [frappe._dict(status="Installing")], True), "Pending")
+		self.assertEqual(
+			provisioning_status(
+				"Success", [frappe._dict(status="Active"), frappe._dict(status="Installing")], True
+			),
+			"Pending",
+		)
+
+	def test_provisioning_reports_failure_and_explicit_build_only_requests(self):
+		self.assertEqual(provisioning_status("Failure", [], True), "Failure")
+		self.assertEqual(provisioning_status("Success", [frappe._dict(status="Broken")], True), "Failure")
+		self.assertEqual(provisioning_status("Success", [], False), "Not requested")
+		self.assertEqual(provisioning_status("Success", [frappe._dict(status="Active")], True), "Success")
+
+	@patch("press.esafe.access.enabled", return_value=True)
+	@patch("press.esafe.access.can_manage", return_value=False)
+	@patch("frappe.get_doc")
+	def test_customers_cannot_read_staff_progress_or_workspace_records(self, get_doc, *_):
+		for operation in (
+			lambda: deployment_progress("build", "private-build"),
+			lambda: staff_workspace("servers"),
+		):
+			with self.assertRaisesRegex(frappe.PermissionError, "staff access is required"):
+				operation()
+		get_doc.assert_not_called()

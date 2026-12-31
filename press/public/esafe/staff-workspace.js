@@ -1,3 +1,4 @@
+import { setupDeploymentProgress } from './deployment-progress.js'
 import { action, button, date, element, money, notice } from './request.js'
 import { staffRequest } from './staff-actions.js'
 import { badge, link, table } from './ui.js'
@@ -10,6 +11,7 @@ const columns = {
 }
 
 export function setupWorkspace() {
+	const progress = setupDeploymentProgress()
 	const offsets = { apps: 0, deployments: 0, servers: 0, billing: 0 }
 	async function showServer(name) {
 		const report = await staffRequest('server_detail', { server: name })
@@ -52,6 +54,9 @@ export function setupWorkspace() {
 			]
 		}
 		if (section === 'deployments') {
+			controls.append(
+				button('View progress', () => progress.open('build', row.name)),
+			)
 			controls.append(
 				link(
 					'Inspect build',
@@ -129,11 +134,7 @@ export function setupWorkspace() {
 					row.release_group,
 					badge(row.status),
 					date(row.creation),
-					link(
-						'Inspect pipeline',
-						`/dashboard/groups/${encodeURIComponent(row.release_group)}/pipeline/${encodeURIComponent(row.name)}`,
-						'button secondary',
-					),
+					button('View progress', () => progress.open('pipeline', row.name)),
 				]),
 				'No release pipelines yet. Build deployment history is shown separately above.',
 			)
@@ -150,5 +151,5 @@ export function setupWorkspace() {
 					)
 					await load(section)
 				})
-	return { load }
+	return { load, stopProgress: progress.stop }
 }

@@ -174,6 +174,15 @@ class TestSiteBillingIsolation(FrappeTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "Issued invoices"):
 			invoice.save()
 
+	def test_account_invoice_list_cannot_include_another_teams_invoice(self):
+		from press.esafe.portal_data import client_invoices
+
+		invoice = self.invoice(self.first)
+		other = create_test_team(country="Sri Lanka")
+		with patch("press.esafe.portal_data.customer_team", return_value=other):
+			result = client_invoices()
+		self.assertNotIn(invoice.name, [row.name for row in result["invoices"]])
+
 	@patch("press.esafe.service.enqueue_sync")
 	def test_confirmed_payment_preserves_an_explicit_staff_hold(self, *_):
 		self.first.set_staff_hold(True, "Investigating an account access issue")
@@ -241,12 +250,13 @@ class TestSiteBillingIsolation(FrappeTestCase):
 		archive.assert_not_called()
 		self.assertEqual(frappe.db.get_value("Site", self.first.site, "status"), "Suspended")
 
-
 	def test_single_dedicated_bench_supplies_server_and_cluster_for_site_placement(self):
 		from press.api.site import _get_dedicated_server_info_for_release_group
 
 		server_team = self.team.name
-		frappe.db.set_value("Server", self.first_site.server, {"team": server_team, "public": 0, "status": "Active"})
+		frappe.db.set_value(
+			"Server", self.first_site.server, {"team": server_team, "public": 0, "status": "Active"}
+		)
 		frappe.db.set_value("Bench", self.first_site.bench, "status", "Active")
 		group = frappe.get_doc("Release Group", self.first_site.group)
 		if not any(row.server == self.first_site.server for row in group.servers):
@@ -255,14 +265,19 @@ class TestSiteBillingIsolation(FrappeTestCase):
 			configuration = _get_dedicated_server_info_for_release_group(self.first_site.group)
 		self.assertEqual(configuration["case"], "dedicated_only_single")
 		server = configuration["dedicated_servers"][0]
-		candidate = frappe.get_doc({
-			"doctype": "Site", "group": self.first_site.group,
-			"server": server["name"], "cluster": server["cluster"],
-		})
+		candidate = frappe.get_doc(
+			{
+				"doctype": "Site",
+				"group": self.first_site.group,
+				"server": server["name"],
+				"cluster": server["cluster"],
+			}
+		)
 		with patch("press.press.doctype.site.site.get_current_team", return_value=server_team):
 			candidate.set_bench_for_server()
 		self.assertEqual(candidate.bench, self.first_site.bench)
 		self.assertEqual(candidate.cluster, self.first_site.cluster)
+
 
 class TestClientEndpointBoundary(FrappeTestCase):
 	def tearDown(self):

@@ -43,6 +43,7 @@ export function createRouter(base, pages, onChange) {
 		toggle?.setAttribute('aria-expanded', 'false')
 	}
 	const activate = () => {
+		document.getElementById('notice').hidden = true
 		const key =
 			location.pathname
 				.replace(new RegExp(`^${base}/?`), '')
@@ -157,8 +158,9 @@ export function table(
 	const body = element('tbody')
 	for (const cells of rows) {
 		const row = element('tr')
-		for (const value of cells) {
+		for (const [index, value] of cells.entries()) {
 			const cell = element('td')
+			cell.dataset.label = headings[index]
 			if (value instanceof Node) cell.append(value)
 			else cell.textContent = value ?? '—'
 			row.append(cell)

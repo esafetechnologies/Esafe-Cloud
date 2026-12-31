@@ -1,5 +1,18 @@
 # ESAFE CLOUD plan book
 
+## Client/staff UI and deployment progress checkpoint
+
+Implemented separate client/staff page navigation, reviewed site creation,
+per-site invoice filtering, responsive client tables and configuration readiness.
+Fixed direct-build event subscriptions and added progress refresh/error feedback.
+Added staff recorded-step progress and an administrator app-source picker that
+does not require marketplace publication. Image builds and bench provisioning
+remain distinct. See [UI validation](UI-VALIDATION.md) and
+[UI research](UI-RESEARCH.md) for evidence and remaining integration checks.
+
+Server tests and live deployment of this checkpoint remain unverified. Preserve
+the dedicated test site and validate there before moving this checkpoint live.
+
 This book records decisions, implementation status, validation and deployment.
 Update it with every feature, fix, migration and release. Never label written code
 as tested or deployed without the corresponding evidence.
